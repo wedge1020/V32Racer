@@ -377,6 +377,28 @@ def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)
         return im
     return f
 
+# Road strips: one region per (theme, stripe parity) holding the WHOLE road
+# cross-section (rumble | asphalt [+ lane dashes] | rumble), so a band of road
+# is a single GPU draw.  Proportions: 24 px of rumble each side of 400 px of
+# asphalt, i.e. a band 2.24 x the road's half width wide.
+ROAD_ASPHALT = [(78, 70), (82, 74), (84, 74), (88, 78)]     # per theme: even, odd stripes
+def d_roadstrip(theme, par):
+    def f(w, h):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+        px = im.load()
+        a = ROAD_ASPHALT[theme][par]
+        rum = (206, 40, 44) if par == 0 else (236, 236, 240)
+        for x in range(w):
+            for y in range(h):
+                if x < 24 or x >= w - 24: px[x, y] = rum + (255,)
+                else: px[x, y] = (a, a, a + 6, 255)
+        if par == 0:
+            for c in (w // 2 - 67, w // 2 + 67):
+                for x in range(c - 8, c + 8):
+                    for y in range(h): px[x, y] = (232, 232, 232, 255)
+        return im
+    return f
+
 # ----------------------------------------------------------------------------
 # Item table:  name, w, h, hot_x, hot_y (region-relative), draw function
 # hot_* may be fractions of w/h (floats <= 1.0 with a trailing 'f') -- here we
@@ -421,6 +443,14 @@ ITEMS = [
     ("BIG_GO",         220,  110, 110,         55,          d_text("GO!", 96, (255, 255, 120))),
     ("BAR_SPEED",      64,   8,   0,           0,           d_bar((60, 200, 255), (255, 80, 60))),
     ("BAR_BOOST",      64,   8,   0,           0,           d_bar((255, 190, 40), (255, 250, 150))),
+    ("ROAD_0_0",      448,  8,   224,         4,           d_roadstrip(0, 0)),
+    ("ROAD_0_1",      448,  8,   224,         4,           d_roadstrip(0, 1)),
+    ("ROAD_1_0",      448,  8,   224,         4,           d_roadstrip(1, 0)),
+    ("ROAD_1_1",      448,  8,   224,         4,           d_roadstrip(1, 1)),
+    ("ROAD_2_0",      448,  8,   224,         4,           d_roadstrip(2, 0)),
+    ("ROAD_2_1",      448,  8,   224,         4,           d_roadstrip(2, 1)),
+    ("ROAD_3_0",      448,  8,   224,         4,           d_roadstrip(3, 0)),
+    ("ROAD_3_1",      448,  8,   224,         4,           d_roadstrip(3, 1)),
 ]
 
 # Props: (REGION name, world width in road units).  Index in this list + 1 is

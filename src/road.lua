@@ -117,7 +117,7 @@ function Road.draw_background()
     Road.rrect(0, (b1 + b2) * 0.5, wid, b2 - b1 + 1, TH_SKY2_R, TH_SKY2_G, TH_SKY2_B, 255)
 
     if TH_STARS == 1 then
-        for i = 0, 19 do
+        for i = 0, 7 do
             Road.rrect(RD_STAR_U[i], hy + RD_STAR_V[i] * 0.55 - 30, 2, 2, 255, 255, 255, 200)
         end
     end
@@ -201,8 +201,12 @@ function Road.render(pos, px, roll)
 
     local base   = math.floor(pos / SEG_LEN)
     local pct    = pos / SEG_LEN - base
-    local camX   = px * ROAD_HALF
-    local camY   = CAM_H + Track.hill_at(pos + PLAYER_Z)
+    -- The camera rides on the (banked) road surface at the car's lateral
+    -- position: on a tilted road that point is displaced sideways by cos(bank)
+    -- and DOWN the slope by sin(bank), so the view must follow it.
+    local bankC  = Track.bank_at(pos + PLAYER_Z)
+    local camX   = px * ROAD_HALF * math.cos(bankC)
+    local camY   = CAM_H + Track.hill_at(pos + PLAYER_Z) - px * ROAD_HALF * math.sin(bankC)
     -- unrolled rows below this are off the rolled screen: not worth a draw
     local ylim   = CAR_Y + (SCREEN_H - CAR_Y) * cosR + 330 * asinR + P
 
@@ -284,25 +288,19 @@ function Road.render(pos, px, roll)
 
                 local flag = 0
                 if pk >= 4096 then flag = math.floor(pk / 4096) end
-                local cRum
-                local cAsp
-                if par == 0 then
-                    cRum = rgba(206, 40, 44)
-                    cAsp = rgba(TH_RD1, TH_RD1, TH_RD1 + 6)
-                else
-                    cRum = rgba(236, 236, 240)
-                    cAsp = rgba(TH_RD2, TH_RD2, TH_RD2 + 6)
-                end
+                local rreg = REGION_ROAD_0_0 + TH_ROADSET * 2 + par
+                local cAsp = 0
                 if idx == 0 then
-                    cAsp = rgba(240, 240, 240)
+                    cAsp = 0xFFF0F0F0
                 elseif idx == 1 then
-                    cAsp = rgba(24, 24, 28)
+                    cAsp = 0xFF1C1818
                 end
 
-                ioports.gpu.scaleY = (pb + 2.0) / 8
-                local dash = 0
-                if par == 0 and idx > 1 then dash = 1 end
-                local dashmax = 14
+                ioports.gpu.region = rreg
+                ioports.gpu.multiply = 0xFFFFFFFF
+                local du = uF - uN
+                if du < 0 then du = -du end
+                du = du / nb
                 for k = k0, nb - 1 do
                     local t  = (k + 0.5) / nb
                     local ym = vN - (k + 0.5) * pb
@@ -322,60 +320,45 @@ function Road.render(pos, px, roll)
                     if ex < 0 then ex = -ex end
                     if ey < 0 then ey = -ey end
                     if cy + ey > 0 and cy - ey < SCREEN_H and cx + ex > 0 and cx - ex < SCREEN_W then
+                        -- the whole cross-section (rumble, asphalt, lane
+                        -- dashes) is ONE draw of a baked strip
+                        -- thicken by the sideways shift between bands times
+                        -- the tilt, so tilted neighbours still overlap
+                        local ov = du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc)
+                        if ov > 10 then ov = 10 end
+                        ioports.gpu.scaleY = (pb + 2.0 + ov) / 8
                         ioports.gpu.angle = rs * ca
                         ioports.gpu.x = cx
                         ioports.gpu.y = cy
-
-                        -- rumble strips: two narrow strips just outside the
-                        -- road (the asphalt overlaps their inner edge)
-                        if cw > 2.5 then
-                            local ro = cw * 1.0400
-                            ioports.gpu.scaleX = cw * 0.0220 + 0.1
-                            ioports.gpu.multiply = cRum
-                            ioports.gpu.x = cx + ro * cc
-                            ioports.gpu.y = cy + ro * ss
-                            ioports.gpu.draw("rotozoom")
-                            ioports.gpu.x = cx - ro * cc
-                            ioports.gpu.y = cy - ro * ss
-                            ioports.gpu.draw("rotozoom")
-                            ioports.gpu.x = cx
-                            ioports.gpu.y = cy
-                        end
-
-                        -- asphalt
-                        ioports.gpu.scaleX = cw * 0.2500
-                        ioports.gpu.multiply = cAsp
+                        ioports.gpu.scaleX = cw * 0.0050
                         ioports.gpu.draw("rotozoom")
 
-                        -- lane dividers (dashed: even stripes only)
-                        if dash == 1 and cw > dashmax then
-                            local lx = cw * 0.3333
-                            local dxl = lx * cc
-                            local dyl = lx * ss
-                            ioports.gpu.scaleX = cw * 0.0090 + 0.15
-                            ioports.gpu.multiply = 0xFFE8E8E8
-                            ioports.gpu.x = cx + dxl
-                            ioports.gpu.y = cy + dyl
+                        if cAsp ~= 0 then
+                            -- start / finish line: a solid band over the asphalt
+                            ioports.gpu.region = REGION_SOLID
+                            ioports.gpu.scaleX = cw * 0.2500
+                            ioports.gpu.multiply = cAsp
                             ioports.gpu.draw("rotozoom")
-                            ioports.gpu.x = cx - dxl
-                            ioports.gpu.y = cy - dyl
-                            ioports.gpu.draw("rotozoom")
+                            ioports.gpu.multiply = 0xFFFFFFFF
+                            ioports.gpu.region = rreg
                         end
-                    end
 
-                    -- boost pad
-                    if flag > 0 and cw > 5 then
-                        local lx = (flag - 2) * cw * 0.6200
-                        ioports.gpu.scaleX = cw * 0.0650
-                        if idx % 2 == 0 then
-                            ioports.gpu.multiply = rgba(255, 226, 40)
-                        else
-                            ioports.gpu.multiply = rgba(255, 130, 20)
+                        -- boost pad
+                        if flag > 0 and cw > 5 then
+                            local lx = (flag - 2) * cw * 0.6200
+                            ioports.gpu.region = REGION_SOLID
+                            ioports.gpu.scaleX = cw * 0.0650
+                            if idx % 2 == 0 then
+                                ioports.gpu.multiply = 0xFF28E2FF
+                            else
+                                ioports.gpu.multiply = 0xFF1482FF
+                            end
+                            ioports.gpu.x = cx + lx * cc
+                            ioports.gpu.y = cy + lx * ss
+                            ioports.gpu.draw("rotozoom")
+                            ioports.gpu.multiply = 0xFFFFFFFF
+                            ioports.gpu.region = rreg
                         end
-                        ioports.gpu.angle = rs * ca
-                        ioports.gpu.x = cx + lx * cc
-                        ioports.gpu.y = cy + lx * ss
-                        ioports.gpu.draw("rotozoom")
                     end
                 end
                 uF = uN; vF = vN; wF = wN; aF = aN

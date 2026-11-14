@@ -69,7 +69,7 @@ local ROLL_SMOOTH   = 0.18     -- per-frame easing of the camera roll
 -- height in pixels (bigger = faster, chunkier).  Three presets, selected by
 -- Road.set_quality(); the auto-governor in Game steps down when frames drop.
 -- ----------------------------------------------------------------------------
-local REGION_BGWIN  = 40       -- scratch region: a window of the backdrop strip
+local REGION_BGWIN  = 60       -- scratch region: a window of the backdrop strip
 local MAX_DRAW      = 130      -- size of the per-frame arrays
 local QUALITY_COUNT = 3
 local FOG_LAYERS    = 5

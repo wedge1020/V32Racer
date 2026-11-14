@@ -44,6 +44,7 @@ TH_SKY2_R = 0; TH_SKY2_G = 0; TH_SKY2_B = 0
 TH_GR1_R = 0; TH_GR1_G = 0; TH_GR1_B = 0
 TH_GR2_R = 0; TH_GR2_G = 0; TH_GR2_B = 0
 TH_FOG_R = 0; TH_FOG_G = 0; TH_FOG_B = 0
+TH_ROADSET = 0         -- which baked road strip set (REGION_ROAD_<set>_<parity>)
 TH_RD1 = 0             -- asphalt shade, even stripes
 TH_RD2 = 0             -- asphalt shade, odd stripes
 
@@ -218,7 +219,7 @@ function Track.build_course0()
     TH_GR1_R = 44;  TH_GR1_G = 150; TH_GR1_B = 60
     TH_GR2_R = 36;  TH_GR2_G = 130; TH_GR2_B = 52
     TH_FOG_R = 236; TH_FOG_G = 210; TH_FOG_B = 190
-    TH_RD1 = 78; TH_RD2 = 70
+    TH_ROADSET = 0; TH_RD1 = 78; TH_RD2 = 70
 end
 
 function Track.build_course1()
@@ -262,7 +263,7 @@ function Track.build_course1()
     TH_GR1_R = 196; TH_GR1_G = 112; TH_GR1_B = 70
     TH_GR2_R = 178; TH_GR2_G = 98;  TH_GR2_B = 60
     TH_FOG_R = 240; TH_FOG_G = 170; TH_FOG_B = 120
-    TH_RD1 = 82; TH_RD2 = 74
+    TH_ROADSET = 1; TH_RD1 = 82; TH_RD2 = 74
 end
 
 function Track.build_course2()
@@ -307,7 +308,7 @@ function Track.build_course2()
     TH_GR1_R = 26;  TH_GR1_G = 22;  TH_GR1_B = 52
     TH_GR2_R = 20;  TH_GR2_G = 16;  TH_GR2_B = 44
     TH_FOG_R = 150; TH_FOG_G = 50;  TH_FOG_B = 130
-    TH_RD1 = 58; TH_RD2 = 50
+    TH_ROADSET = 2; TH_RD1 = 84; TH_RD2 = 74
 end
 
 function Track.build_course3()
@@ -354,7 +355,7 @@ function Track.build_course3()
     TH_GR1_R = 8;   TH_GR1_G = 6;   TH_GR1_B = 28
     TH_GR2_R = 12;  TH_GR2_G = 8;   TH_GR2_B = 36
     TH_FOG_R = 40;  TH_FOG_G = 24;  TH_FOG_B = 100
-    TH_RD1 = 70; TH_RD2 = 60
+    TH_ROADSET = 3; TH_RD1 = 88; TH_RD2 = 78
 end
 
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
@@ -371,6 +372,24 @@ function Track.load(c)
         Track.build_course3()
     end
     TRK_LEN = TRK_N * SEG_LEN
+    Track.smooth_bank(5, 2)
+end
+
+-- Low-pass the road's bank (a circular moving average, `rad` segments each
+-- side, `passes` times) so the road never twists faster than the eye can read.
+TRK_TMP = {}
+function Track.smooth_bank(rad, passes)
+    local N = TRK_N
+    local w = 2 * rad + 1
+    for p = 1, passes do
+        local s = 0
+        for k = -rad, rad do s = s + TRK_BANK[(k + N) % N] end
+        for i = 0, N - 1 do
+            TRK_TMP[i] = s / w
+            s = s + TRK_BANK[(i + rad + 1) % N] - TRK_BANK[(i - rad + N) % N]
+        end
+        for i = 0, N - 1 do TRK_BANK[i] = TRK_TMP[i] end
+    end
 end
 
 -- Wrapped lookups used by game logic (not by the per-frame renderer).

@@ -112,3 +112,11 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
     tools/gen_sprites.py procedural sprite sheet (needs Pillow)
     tools/gen_sounds.py  synthesised sound effects (needs numpy)
     tools/preview/      smoke.lua (headless playthrough), mock.lua, cost.lua, prof.lua, render.py
+
+
+## v0.4 notes
+
+* Each road band is now ONE draw of a pre-baked strip (rumble, asphalt, lane dashes), per theme and stripe parity.  Draw calls per frame dropped from ~310-390 to ~130-150 plus HUD text; the emulator seems limited by draw count more than fill.
+* The camera now rides on the banked road surface (lateral position displaced by cos(bank), lowered by sin(bank)), so the car stays on the road on banks.
+* Bank changes along the track are smoothed (`Track.smooth_bank`), and bands overlap where the road twists so tilted bands leave no gaps.
+* Night courses use a lighter asphalt; fewer stars and speed-bar blocks.

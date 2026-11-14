@@ -71,14 +71,14 @@ end
 
 -- A segmented bar: `frac` 0..1 of `n` blocks lit, colour ramp cyan -> red.
 function Hud.speedbar(x, y, frac)
-    local lit = math.floor(frac * 24 + 0.5)
-    for i = 0, 23 do
-        local x0 = x + i * 8
+    local lit = math.floor(frac * 12 + 0.5)
+    for i = 0, 11 do
+        local x0 = x + i * 16
         if i < lit then
-            local t = i / 23
-            rectfill(x0, y, x0 + 6, y + 9, rgba(60 + 195 * t, 210 - 150 * t, 255 - 215 * t))
+            local t = i / 11
+            rectfill(x0, y, x0 + 13, y + 9, rgba(60 + 195 * t, 210 - 150 * t, 255 - 215 * t))
         else
-            rectfill(x0, y, x0 + 6, y + 9, rgba(30, 34, 46, 190))
+            rectfill(x0, y, x0 + 13, y + 9, rgba(30, 34, 46, 190))
         end
     end
 end
