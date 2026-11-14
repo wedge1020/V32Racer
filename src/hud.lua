@@ -33,6 +33,7 @@ end
 NUMSTR = {}
 function Hud.init()
     for i = 0, 999 do NUMSTR[i] = tostring(i) end
+    Hud.init_speedlines()
 end
 
 -- an integer 0..999 at x, y
@@ -168,4 +169,58 @@ function Hud.draw_debug(cpu, gpu_left)
     Hud.num(76, 54, math.floor(used * 10) % 10)
     print(96, 54, "/9 Q")
     Hud.num(136, 54, RD_QUALITY)
+end
+
+
+-- ----------------------------------------------------------------------------
+-- Anime-style speed lines: thin streaks radiating from the vanishing point,
+-- sliding outward faster the faster you go.  They avoid the bottom sector
+-- (road and craft).  One draw each; none below 70% of top speed.
+-- ----------------------------------------------------------------------------
+local SL_N = 20
+SL_COS = {}
+SL_SIN = {}
+SL_ANG = {}
+SL_PH  = {}
+
+function Hud.init_speedlines()
+    for i = 1, SL_N do
+        -- golden-angle spread over the circle, skipping the downward sector
+        local a = (i * 2.399963) % 6.2831853
+        if a > 0.9 and a < 2.24 then a = a + 1.5 end
+        a = a % 6.2831853
+        SL_ANG[i] = a
+        SL_COS[i] = math.cos(a)
+        SL_SIN[i] = math.sin(a)
+        SL_PH[i]  = (i * 0.6180339) % 1.0
+    end
+end
+
+function Hud.speedlines(sp, boosting)
+    if sp < 0.70 and boosting == 0 then return end
+    local cnt = math.floor((sp - 0.70) / 0.30 * SL_N + 0.5)
+    if boosting == 1 then cnt = SL_N end
+    if cnt > SL_N then cnt = SL_N end
+    local rate = 0.040 + sp * 0.050
+    if boosting == 1 then rate = 0.120 end
+    local tt = (system.frames() * rate) % 1.0
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = REGION_SOLID
+    ioports.gpu.multiply = 0x90FFFFFF
+    ioports.gpu.scaleY = 0.20
+    for i = 1, cnt do
+        local u = (tt + SL_PH[i]) % 1.0
+        local r = 190 + u * u * 260
+        local len = 14 + u * 110
+        local x = HALF_W + SL_COS[i] * r
+        local y = 150 + SL_SIN[i] * r
+        if x > -40 and x < 680 and y > -40 and y < 400 then
+            ioports.gpu.x = x
+            ioports.gpu.y = y
+            ioports.gpu.scaleX = len / 8
+            ioports.gpu.angle = ROT_SIGN * SL_ANG[i]
+            ioports.gpu.draw("rotozoom")
+        end
+    end
+    ioports.gpu.multiply = 0xFFFFFFFF
 end

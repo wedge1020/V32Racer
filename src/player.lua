@@ -138,7 +138,7 @@ function Player.update(dt, drive)
     if PL_BOOST > 0 then
         top = BOOST_SPEED
         PL_BOOST = PL_BOOST - dt
-        v = v + 2.6 * dt
+        v = v + 3.8 * dt
     end
     if gas == 1 then
         v = v + ACCEL * dt
@@ -147,7 +147,7 @@ function Player.update(dt, drive)
     end
     if brake == 1 then v = v - BRAKE * dt end
     if PL_LEAN_IN ~= 0 then v = v - LEAN_DRAG * dt end
-    if v > MAX_SPEED and PL_BOOST <= 0 then v = v - 1.4 * dt end
+    if v > MAX_SPEED and PL_BOOST <= 0 then v = v - 2.0 * dt end
     local offroad = 0
     if PL_X > OFFROAD_X or PL_X < -OFFROAD_X then
         offroad = 1

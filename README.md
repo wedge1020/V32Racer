@@ -120,3 +120,8 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 * The camera now rides on the banked road surface (lateral position displaced by cos(bank), lowered by sin(bank)), so the car stays on the road on banks.
 * Bank changes along the track are smoothed (`Track.smooth_bank`), and bands overlap where the road twists so tilted bands leave no gaps.
 * Night courses use a lighter asphalt; fewer stars and speed-bar blocks.
+
+## v0.5 notes
+
+* Speeds raised ~45% (`MAX_SPEED` 280, `BOOST_SPEED` 380; accel/brake/coast scaled to match; km/h readout rescaled so it still shows ~330 at top speed).  All the numbers are in `src/constants.lua`.
+* `Hud.speedlines(sp, boosting)`: anime-style streaks radiating from the vanishing point, up to 20 draws, appearing above 70% of top speed and at full strength with a boost.  Tune `SL_N`, the radius/length and the alpha (`0x90FFFFFF`) in `src/hud.lua`.

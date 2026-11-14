@@ -357,6 +357,7 @@ function Game.draw_world()
     local sp = PL_V / MAX_SPEED
     if sp > 1 then sp = 1 end
     Road.draw_player(PL_ROLL, PL_BANK, cr, PL_BOB, boosting, sp)
+    if GM_STATE == GS_RACE then Hud.speedlines(sp, boosting) end
 end
 
 function Game.sprite(region, x, y, scale)

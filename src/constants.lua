@@ -32,15 +32,15 @@ local Z_VISIBLE     = 1000     -- nearest depth that can still be on screen: ski
 -- ----------------------------------------------------------------------------
 -- Speeds, in world units per frame (one frame = 1/60 s).
 -- ----------------------------------------------------------------------------
-local MAX_SPEED     = 190      -- top speed without a boost
-local BOOST_SPEED   = 255      -- top speed while boosting
-local ACCEL         = 0.85     -- speed gained per frame with A held
-local BRAKE         = 3.4      -- speed lost per frame with B held
-local COAST         = 0.55     -- speed lost per frame with nothing held
-local OFFROAD_DECEL = 1.6      -- extra speed lost per frame on the grass
-local OFFROAD_LIMIT = 70       -- speed the grass lets you keep
+local MAX_SPEED     = 280      -- top speed without a boost
+local BOOST_SPEED   = 380      -- top speed while boosting
+local ACCEL         = 1.25     -- speed gained per frame with A held
+local BRAKE         = 5.0      -- speed lost per frame with B held
+local COAST         = 0.80     -- speed lost per frame with nothing held
+local OFFROAD_DECEL = 2.4      -- extra speed lost per frame on the grass
+local OFFROAD_LIMIT = 100      -- speed the grass lets you keep
 local BOOST_FRAMES  = 150      -- length of a boost-pad burst
-local SPEED_TO_KMH  = 1.75     -- display only
+local SPEED_TO_KMH  = 1.19     -- display only
 
 -- ----------------------------------------------------------------------------
 -- Handling.  Lateral position PX is in half-road units: -1..1 is the tarmac.
