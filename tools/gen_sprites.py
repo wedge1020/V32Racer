@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""
+gen_sprites.py -- draws every sprite RIMRUNNER uses and packs them into one
+texture, then writes the region table the game includes.
+
+    python3 tools/gen_sprites.py        (from the project root; needs Pillow)
+
+Writes
+    assets/rimrunner_sprites.png      the sprite sheet (1024x1024 max)
+    assets/rimrunner_sprites.png.zip  (the Makefile restores a missing PNG from it)
+    src/regions_gen.lua               REGION_* ids, Regions.define_all(), PROP_* tables
+
+Everything is drawn procedurally (4x supersampled, then reduced), so the art
+can be tweaked here and rebuilt: nothing is hand-placed on the sheet.  Regions
+are packed by a simple shelf packer; every game-side coordinate comes out of
+regions_gen.lua, so adding a sprite is: write a draw function, add it to ITEMS.
+"""
+import math, os, zipfile
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHEET_W, SHEET_H = 1024, 1024
+SS = 4                      # supersampling factor
+PAD = 2                     # gap between packed regions (texels never bleed)
+
+def font(size, bold=True, oblique=True):
+    name = "DejaVuSans" + ("-Bold" if bold else "") + ("Oblique" if oblique else "")
+    if not bold and oblique: name = "DejaVuSans-Oblique"
+    return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/%s.ttf" % name, size)
+
+class Canvas:
+    """RGBA canvas drawn at SS x, coordinates given in final pixels."""
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.im = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.im)
+    def _p(self, pts): return [(x * SS, y * SS) for x, y in pts]
+    def poly(self, pts, fill, outline=None):
+        self.d.polygon(self._p(pts), fill=fill, outline=outline)
+    def rect(self, x0, y0, x1, y1, fill, r=0):
+        b = [x0 * SS, y0 * SS, x1 * SS, y1 * SS]
+        if r: self.d.rounded_rectangle(b, radius=r * SS, fill=fill)
+        else: self.d.rectangle(b, fill=fill)
+    def ell(self, x0, y0, x1, y1, fill):
+        self.d.ellipse([x0 * SS, y0 * SS, x1 * SS, y1 * SS], fill=fill)
+    def line(self, pts, fill, w=1):
+        self.d.line(self._p(pts), fill=fill, width=max(1, int(w * SS)), joint="curve")
+    def finish(self):
+        return self.im.resize((self.w, self.h), Image.LANCZOS)
+
+def shade(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (c[3] if len(c) > 3 else 255,)
+
+# ----------------------------------------------------------------------------
+# Draw functions: each returns a PIL RGBA image of the item's size
+# ----------------------------------------------------------------------------
+def d_solid(w, h):
+    return Image.new("RGBA", (w, h), (255, 255, 255, 255))
+
+def d_shadow(w, h):
+    c = Canvas(w, h)
+    for i in range(8):
+        f = i / 7.0
+        a = int(20 + 22 * f)
+        c.ell(2 + i * 3, 2 + i * 0.9, w - 2 - i * 3, h - 2 - i * 0.9, (0, 0, 0, a))
+    return c.finish().filter(ImageFilter.GaussianBlur(1.2))
+
+def d_flame(phase):
+    def f(w, h):
+        c = Canvas(w, h)
+        cx = w / 2.0
+        L = h * (0.85 if phase == 0 else 0.62)
+        c.poly([(cx - 8, 2), (cx + 8, 2), (cx + 3, L), (cx - 3, L)], (255, 140, 30, 150))
+        c.poly([(cx - 5, 2), (cx + 5, 2), (cx + 2, L * 0.7), (cx - 2, L * 0.7)], (255, 220, 120, 200))
+        c.poly([(cx - 2.5, 2), (cx + 2.5, 2), (cx + 1, L * 0.4), (cx - 1, L * 0.4)], (255, 255, 235, 235))
+        return c.finish()
+    return f
+
+def d_car(body, accent, canopy=(40, 60, 90), wing=None):
+    wing = wing or accent
+    def f(w, h):
+        c = Canvas(w, h)
+        dark = shade(body, 0.55)
+        # soft underside shadow
+        c.rect(8, h - 14, w - 8, h - 6, (0, 0, 0, 110), 4)
+        # side pods
+        for sx in (0, 1):
+            x0 = 2 if sx == 0 else w - 20
+            c.rect(x0, 26, x0 + 18, h - 8, dark, 5)
+            c.rect(x0 + 2, 28, x0 + 16, 33, shade(body, 0.9), 3)
+        # rear wing with supports
+        c.rect(14, 6, w - 14, 13, wing, 3)
+        c.rect(16, 7, w - 16, 9, shade(wing, 1.25), 2)
+        c.rect(22, 13, 27, 26, dark); c.rect(w - 27, 13, w - 22, 26, dark)
+        for ex in (10, w - 14):
+            c.rect(ex - 1, 3, ex + 5, 15, accent, 2)
+        # main hull
+        c.poly([(10, 44), (14, 24), (30, 18), (w - 30, 18), (w - 14, 24), (w - 10, 44),
+                (w - 16, h - 10), (16, h - 10)], body)
+        c.poly([(14, 24), (30, 18), (w - 30, 18), (w - 14, 24), (w - 20, 28), (20, 28)],
+               shade(body, 1.25))
+        # canopy
+        c.poly([(30, 19), (w - 30, 19), (w - 24, 31), (24, 31)], canopy)
+        c.poly([(34, 21), (w / 2 - 2, 21), (w / 2 - 6, 29), (30, 29)], shade(canopy, 1.9))
+        # accent stripe + tail lights
+        c.rect(22, 34, w - 22, 38, accent, 1)
+        c.rect(14, 41, 28, 46, (255, 40, 40), 2); c.rect(w - 28, 41, w - 14, 46, (255, 40, 40), 2)
+        c.rect(15, 42, 22, 44, (255, 160, 150), 1); c.rect(w - 22, 42, w - 15, 44, (255, 160, 150), 1)
+        # thrusters
+        for tx in (26, w - 26):
+            c.ell(tx - 9, h - 26, tx + 9, h - 8, (25, 25, 32))
+            c.ell(tx - 6, h - 23, tx + 6, h - 11, (255, 120, 40))
+            c.ell(tx - 3, h - 20, tx + 3, h - 14, (255, 235, 170))
+        # centre intake
+        c.rect(w / 2 - 12, 47, w / 2 + 12, h - 10, dark, 3)
+        for i in range(3):
+            c.rect(w / 2 - 9, 49 + i * 3, w / 2 + 9, 50.5 + i * 3, shade(body, 0.3))
+        return c.finish()
+    return f
+
+def d_pine(w, h):
+    c = Canvas(w, h)
+    c.rect(w / 2 - 4, h - 22, w / 2 + 4, h, (96, 62, 34))
+    for i, (top, wid) in enumerate([(h * 0.42, 0.50), (h * 0.22, 0.42), (2, 0.31)]):
+        bot = top + h * 0.40
+        g = (24 + i * 8, 92 + i * 14, 44 + i * 6)
+        c.poly([(w / 2, top), (w / 2 + w * wid, bot), (w / 2 - w * wid, bot)], g)
+        c.poly([(w / 2, top), (w / 2 + w * wid * 0.45, bot), (w / 2, bot)], shade(g, 1.3))
+    return c.finish()
+
+def d_bush_tree(w, h):
+    c = Canvas(w, h)
+    c.rect(w / 2 - 5, h * 0.55, w / 2 + 5, h, (104, 70, 40))
+    for (cx, cy, r, f) in [(0.30, 0.50, 0.28, 0.8), (0.70, 0.50, 0.28, 0.8), (0.50, 0.36, 0.34, 1.0),
+                           (0.38, 0.30, 0.22, 1.2), (0.62, 0.28, 0.2, 1.25)]:
+        c.ell(w * (cx - r), h * (cy - r * 0.8), w * (cx + r), h * (cy + r * 0.8), shade((52, 140, 56), f))
+    return c.finish()
+
+def d_palm(w, h):
+    c = Canvas(w, h)
+    pts = [(w * 0.5 + 5 * math.sin(i / 7.0 * 2.2), h - i * (h * 0.78 / 10.0)) for i in range(11)]
+    c.line(pts, (128, 92, 56), 7)
+    tx, ty = pts[-1]
+    for ang in (-2.6, -2.1, -1.6, -1.05, -0.5, 0.0, 0.5):
+        ex = tx + math.cos(ang + 0.3) * w * 0.48
+        ey = ty + math.sin(ang * 0.8 + 0.5) * h * 0.22 + h * 0.08
+        mx, my = (tx + ex) / 2, min(ty, ey) - h * 0.1
+        c.line([(tx, ty), (mx, my), (ex, ey)], (46, 150, 70), 5)
+    c.ell(tx - 5, ty - 4, tx + 5, ty + 6, (90, 60, 30))
+    return c.finish()
+
+def d_cactus(w, h):
+    c = Canvas(w, h)
+    g = (60, 140, 80)
+    c.rect(w * 0.38, 4, w * 0.62, h, g, 8)
+    c.rect(w * 0.44, 6, w * 0.50, h - 4, shade(g, 1.3), 3)
+    c.rect(w * 0.08, h * 0.42, w * 0.38, h * 0.52, g, 5); c.rect(w * 0.08, h * 0.22, w * 0.20, h * 0.52, g, 6)
+    c.rect(w * 0.62, h * 0.30, w * 0.92, h * 0.40, g, 5); c.rect(w * 0.80, h * 0.12, w * 0.92, h * 0.40, g, 6)
+    return c.finish()
+
+def d_rock(w, h):
+    c = Canvas(w, h)
+    c.poly([(2, h), (w * 0.10, h * 0.45), (w * 0.35, h * 0.12), (w * 0.62, h * 0.08), (w * 0.88, h * 0.40), (w - 2, h)],
+           (128, 110, 100))
+    c.poly([(w * 0.35, h * 0.12), (w * 0.62, h * 0.08), (w * 0.88, h * 0.40), (w * 0.55, h * 0.5)], (170, 150, 135))
+    c.poly([(2, h), (w * 0.10, h * 0.45), (w * 0.3, h * 0.6), (w * 0.3, h)], (96, 82, 76))
+    return c.finish()
+
+def d_mesa(w, h):
+    c = Canvas(w, h)
+    c.poly([(w * 0.12, h), (w * 0.2, h * 0.18), (w * 0.28, h * 0.06), (w * 0.72, h * 0.06), (w * 0.8, h * 0.18), (w * 0.9, h)],
+           (190, 100, 56))
+    for i in range(6):
+        y = h * (0.14 + i * 0.14)
+        c.rect(w * 0.16, y, w * 0.86, y + h * 0.035, (150, 70, 44))
+    c.poly([(w * 0.12, h), (w * 0.2, h * 0.18), (w * 0.3, h * 0.12), (w * 0.3, h)], (150, 72, 42))
+    return c.finish()
+
+def d_pylon(w, h):
+    c = Canvas(w, h)
+    c.poly([(w / 2 - 3, h), (w / 2 - 1.5, 14), (w / 2 + 1.5, 14), (w / 2 + 3, h)], (70, 70, 96))
+    c.rect(w / 2 - 12, 10, w / 2 + 12, 16, (90, 90, 120), 2)
+    c.ell(w / 2 - 8, 0, w / 2 + 8, 16, (255, 70, 200, 90)); c.ell(w / 2 - 4, 3, w / 2 + 4, 11, (255, 150, 235))
+    for i in range(6):
+        c.line([(w / 2 - 3, h - i * h * 0.15), (w / 2 + 3, h - (i + 1) * h * 0.15)], (110, 110, 150), 1)
+    return c.finish()
+
+def d_tower(w, h):
+    c = Canvas(w, h)
+    c.rect(2, 8, w - 2, h, (26, 24, 52))
+    c.rect(2, 8, 8, h, (40, 36, 80))
+    import random
+    r = random.Random(7)
+    for yy in range(16, h - 6, 12):
+        for xx in range(10, w - 8, 12):
+            if r.random() < 0.55:
+                c.rect(xx, yy, xx + 6, yy + 7, r.choice([(255, 220, 120), (120, 220, 255), (255, 120, 220)]))
+    c.rect(w / 2 - 2, 0, w / 2 + 2, 10, (80, 80, 110))
+    c.ell(w / 2 - 3, 0, w / 2 + 3, 6, (255, 60, 60))
+    return c.finish()
+
+def d_lamp(w, h):
+    c = Canvas(w, h)
+    c.rect(w / 2 - 2, 14, w / 2 + 2, h, (90, 90, 110))
+    c.rect(w / 2 - 2, 10, w / 2 + 14, 16, (90, 90, 110), 2)
+    c.ell(w / 2 + 6, 12, w / 2 + 18, 22, (255, 240, 170, 130)); c.ell(w / 2 + 9, 14, w / 2 + 15, 20, (255, 255, 230))
+    return c.finish()
+
+def d_crystal(w, h):
+    c = Canvas(w, h)
+    for (cx, bw, ht, f) in [(0.30, 0.22, 0.62, 0.8), (0.70, 0.22, 0.56, 0.8), (0.50, 0.28, 1.0, 1.0)]:
+        x = w * cx; top = h * (1 - ht)
+        c.poly([(x, top), (x + w * bw * 0.5, h * 0.35 + top * 0.5), (x + w * bw * 0.5, h), (x - w * bw * 0.5, h),
+                (x - w * bw * 0.5, h * 0.35 + top * 0.5)], shade((90, 220, 255, 215), f))
+        c.poly([(x, top), (x + w * bw * 0.5, h * 0.35 + top * 0.5), (x + w * bw * 0.5, h), (x, h)], shade((170, 250, 255, 200), f))
+    return c.finish()
+
+def d_float_rock(w, h):
+    c = Canvas(w, h)
+    c.ell(w * 0.1, h * 0.68, w * 0.9, h * 0.98, (90, 60, 255, 60))
+    c.poly([(w * 0.05, h * 0.3), (w * 0.2, h * 0.15), (w * 0.8, h * 0.15), (w * 0.95, h * 0.3), (w * 0.75, h * 0.62),
+            (w * 0.5, h * 0.95), (w * 0.28, h * 0.62)], (90, 80, 120))
+    c.poly([(w * 0.05, h * 0.3), (w * 0.2, h * 0.15), (w * 0.8, h * 0.15), (w * 0.95, h * 0.3), (w * 0.5, h * 0.38)],
+           (140, 130, 190))
+    return c.finish()
+
+def d_chevron(direction):
+    def f(w, h):
+        c = Canvas(w, h)
+        c.rect(w / 2 - 3, h * 0.5, w / 2 + 3, h, (80, 80, 90))
+        c.rect(3, 2, w - 3, h * 0.56, (250, 200, 30), 5)
+        c.rect(6, 5, w - 6, h * 0.52, (30, 30, 36), 3)
+        for i in range(2):
+            ox = 14 + i * 18
+            pts = [(ox, 10), (ox + 14, h * 0.27), (ox, h * 0.45)]
+            if direction < 0: pts = [(w - x, y) for x, y in pts]
+            c.line(pts, (250, 200, 30), 5)
+        return c.finish()
+    return f
+
+def d_billboard(w, h):
+    c = Canvas(w, h)
+    c.rect(w * 0.3, h * 0.6, w * 0.34, h, (80, 80, 90)); c.rect(w * 0.66, h * 0.6, w * 0.7, h, (80, 80, 90))
+    c.rect(2, 2, w - 2, h * 0.64, (30, 34, 60), 4)
+    c.rect(6, 6, w - 6, h * 0.60, (255, 90, 60), 3)
+    c.rect(14, 14, w * 0.55, 24, (255, 235, 200)); c.rect(14, 30, w * 0.4, 38, (255, 235, 200))
+    c.ell(w * 0.64, 12, w - 14, h * 0.56, (255, 200, 60))
+    return c.finish()
+
+def d_banner(w, h):          # start / finish gantry: two posts and a chequered banner
+    c = Canvas(w, h)
+    c.rect(2, 8, 12, h, (210, 210, 220)); c.rect(w - 12, 8, w - 2, h, (210, 210, 220))
+    c.rect(2, 2, w - 2, 34, (30, 30, 40), 3)
+    cw = (w - 16) / 24.0
+    for i in range(24):
+        for j in range(3):
+            if (i + j) % 2 == 0:
+                c.rect(8 + i * cw, 5 + j * 8.6, 8 + (i + 1) * cw, 5 + (j + 1) * 8.6, (245, 245, 245))
+    return c.finish()
+
+def d_sun(w, h):
+    c = Canvas(w, h)
+    for i in range(8, 0, -1):
+        r = i / 8.0
+        c.ell(w / 2 * (1 - r), h / 2 * (1 - r), w / 2 * (1 + r), h / 2 * (1 + r), (255, 230, 150, int(30 + 25 * (1 - r) * 3)))
+    c.ell(w * 0.28, h * 0.28, w * 0.72, h * 0.72, (255, 248, 210))
+    return c.finish().filter(ImageFilter.GaussianBlur(0.6))
+
+def periodic_height(w, harmonics, base, amp, seed):
+    import random
+    r = random.Random(seed)
+    ph = [(k, r.random() * 6.283, r.uniform(0.4, 1.0) / k) for k in harmonics]
+    tot = sum(a for _, _, a in ph)
+    return [base + amp * sum(a * math.sin(2 * math.pi * k * x / w + p) for k, p, a in ph) / tot for x in range(w)]
+
+def d_hills(w, h):
+    c = Canvas(w, h)
+    for layer, (col, base, amp, harm) in enumerate([((60, 90, 120), h * 0.50, h * 0.30, (3, 5, 8, 13)),
+                                                     ((38, 78, 82), h * 0.68, h * 0.24, (2, 4, 9, 17)),
+                                                     ((28, 66, 58), h * 0.84, h * 0.14, (6, 11, 19))]):
+        ys = periodic_height(w, harm, base, amp, 11 + layer)
+        pts = [(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0]), (w, h), (0, h)]
+        c.poly(pts, col)
+    return c.finish()
+
+def d_mesas(w, h):
+    c = Canvas(w, h)
+    import random
+    r = random.Random(5)
+    for layer, (col, top) in enumerate([((150, 84, 80), 0.35), ((176, 96, 70), 0.50), ((120, 60, 50), 0.70)]):
+        x = 0
+        while x < w:
+            mw = r.randint(60, 150) if layer < 2 else r.randint(30, 80)
+            gap = r.randint(10, 60)
+            ht = h * (1 - top) * r.uniform(0.6, 1.0)
+            y0 = h - ht
+            c.poly([(x, h), (x + 8, y0 + 8), (x + 14, y0), (x + mw - 14, y0), (x + mw - 8, y0 + 8), (x + mw, h)], col)
+            x += mw + gap
+        # make seamless: the last block wraps over the left edge
+    c.poly([(0, h), (0, h * 0.5), (20, h * 0.46), (20, h)], (176, 96, 70))
+    return c.finish()
+
+def d_city(w, h):
+    import random
+    r = random.Random(9)
+    c = Canvas(w, h)
+    for layer, (col, win, top) in enumerate([((34, 20, 64), (120, 80, 200, 90), 0.30), ((24, 14, 48), (255, 190, 90, 190), 0.55)]):
+        x = 0
+        while x < w:
+            bw = r.randint(18, 48) if layer else r.randint(26, 60)
+            ht = h * r.uniform(0.25, 1 - top * 0.2) * (1.0 if layer else 0.85)
+            y0 = h - ht
+            c.rect(x, y0, x + bw, h, col)
+            for yy in range(int(y0) + 6, h - 4, 7):
+                for xx in range(x + 3, x + bw - 3, 6):
+                    if r.random() < 0.35: c.rect(xx, yy, xx + 2.5, yy + 3, win)
+            x += bw + r.randint(0, 6)
+    return c.finish()
+
+def d_space(w, h):
+    import random
+    r = random.Random(3)
+    c = Canvas(w, h)
+    for i in range(110):
+        x, y = r.random() * w, r.random() * h * 0.8
+        s = r.choice([0.8, 1.0, 1.4, 2.0])
+        c.ell(x, y, x + s, y + s, (255, 255, 255, r.randint(120, 255)))
+    ys = periodic_height(w, (2, 3, 7, 12), h * 0.78, h * 0.10, 21)
+    c.poly([(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0]), (w, h), (0, h)], (46, 30, 96, 230))
+    for k in range(6):                       # crystal spires on the far ridge
+        cx = (k + 0.5) * w / 6.0 + r.uniform(-20, 20); ht = r.uniform(0.2, 0.5) * h
+        c.poly([(cx - 8, h), (cx, h - ht), (cx + 8, h)], (110, 90, 220, 220))
+    return c.finish()
+
+def d_text(txt, size, fill, stroke=(0, 0, 0), sw=4, pad=10):
+    def f(w, h):
+        f_ = font(size)
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        bb = d.textbbox((0, 0), txt, font=f_, stroke_width=sw)
+        tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1]
+        d.text((tx, ty), txt, font=f_, fill=fill, stroke_width=sw, stroke_fill=stroke)
+        return im
+    return f
+
+def d_logo(w, h):
+    f_ = font(68)
+    txt = "RIMRUNNER"
+    sw = 5
+    probe = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
+    bb = probe.textbbox((0, 0), txt, font=f_, stroke_width=sw)
+    tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1] - 4
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.text((tx + 4, ty + 5), txt, font=f_, fill=(0, 0, 0, 170), stroke_width=sw, stroke_fill=(0, 0, 0, 170))
+    d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=sw, stroke_fill=(150, 20, 40))
+    # vertical gradient inside the letters: white-hot top, orange bottom
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).text((tx, ty), txt, font=f_, fill=255)
+    grad = Image.new("RGBA", (w, h))
+    gp = grad.load()
+    for y in range(h):
+        t = min(1.0, max(0.0, (y - ty) / float(bb[3] - bb[1])))
+        col = (255, int(250 - 120 * t), int(150 - 110 * t), 255)
+        for x in range(w): gp[x, y] = col
+    im.paste(grad, (0, 0), mask)
+    return im
+
+def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)
+    def f(w, h):
+        im = Image.new("RGBA", (w, h))
+        px = im.load()
+        for x in range(w):
+            t = x / max(1, w - 1)
+            col = tuple(int(c0[i] + (c1[i] - c0[i]) * t) for i in range(3)) + (255,)
+            for y in range(h): px[x, y] = col
+        return im
+    return f
+
+# ----------------------------------------------------------------------------
+# Item table:  name, w, h, hot_x, hot_y (region-relative), draw function
+# hot_* may be fractions of w/h (floats <= 1.0 with a trailing 'f') -- here we
+# give explicit pixel values through lambdas for clarity.
+# ----------------------------------------------------------------------------
+CAR_W, CAR_H = 96, 60
+ITEMS = [
+    # name,            w,    h,   hotx,        hoty,        fn
+    ("SOLID",          8,    8,   4,           4,           d_solid),
+    ("SHADOW",         96,   20,  48,          10,          d_shadow),
+    ("FLAME0",         28,   30,  14,          0,           d_flame(0)),
+    ("FLAME1",         28,   30,  14,          0,           d_flame(1)),
+    ("CAR_PLAYER",     CAR_W, CAR_H, 48,       CAR_H - 6,   d_car((226, 40, 52), (255, 220, 60), (36, 56, 96))),
+    ("CAR_RIVAL",      CAR_W, CAR_H, 48,       CAR_H - 6,   d_car((236, 236, 242), (70, 70, 84), (30, 40, 70), (150, 150, 165))),
+    ("SUN",            160,  160, 80,          80,          d_sun),
+    ("BANNER",         512,  40,  256,         40,          d_banner),
+    # roadside props (hot-spot = bottom centre)
+    ("PINE",           80,   128, 40,          126,         d_pine),
+    ("BUSHTREE",       96,   112, 48,          110,         d_bush_tree),
+    ("PALM",           96,   144, 48,          142,         d_palm),
+    ("CACTUS",         56,   112, 28,          110,         d_cactus),
+    ("ROCK",           96,   64,  48,          62,          d_rock),
+    ("MESA",           96,   144, 48,          142,         d_mesa),
+    ("PYLON",          48,   160, 24,          158,         d_pylon),
+    ("TOWER",          96,   192, 48,          190,         d_tower),
+    ("LAMP",           40,   128, 12,          126,         d_lamp),
+    ("CRYSTAL",        64,   128, 32,          126,         d_crystal),
+    ("FLOATROCK",      96,   96,  48,          60,          d_float_rock),
+    ("CHEVRON_L",      64,   72,  32,          70,          d_chevron(-1)),
+    ("CHEVRON_R",      64,   72,  32,          70,          d_chevron(1)),
+    ("BILLBOARD",      160,  96,  80,          94,          d_billboard),
+    # backdrops, scrolled horizontally and drawn twice for wrap-around
+    ("BG_HILLS",       1024, 96,  0,           96,          d_hills),
+    ("BG_MESAS",       1024, 96,  0,           96,          d_mesas),
+    ("BG_CITY",        1024, 96,  0,           96,          d_city),
+    ("BG_SPACE",       1024, 96,  0,           96,          d_space),
+    # big text
+    ("LOGO",           560,  110, 280,         55,          d_logo),
+    ("BIG_3",          96,   110, 48,          55,          d_text("3", 96, (255, 90, 70))),
+    ("BIG_2",          96,   110, 48,          55,          d_text("2", 96, (255, 190, 60))),
+    ("BIG_1",          96,   110, 48,          55,          d_text("1", 96, (120, 255, 120))),
+    ("BIG_GO",         220,  110, 110,         55,          d_text("GO!", 96, (255, 255, 120))),
+    ("BAR_SPEED",      64,   8,   0,           0,           d_bar((60, 200, 255), (255, 80, 60))),
+    ("BAR_BOOST",      64,   8,   0,           0,           d_bar((255, 190, 40), (255, 250, 150))),
+]
+
+# Props: (REGION name, world width in road units).  Index in this list + 1 is
+# the PROP id used by the track (0 means "nothing").  hit = 0 -> no collision.
+PROPS = [
+    ("PINE", 520, 0.0), ("BUSHTREE", 600, 0.0), ("PALM", 560, 0.0),
+    ("CACTUS", 340, 0.0), ("ROCK", 560, 0.0), ("MESA", 1500, 0.0),
+    ("PYLON", 300, 0.0), ("TOWER", 1100, 0.0), ("LAMP", 260, 0.0),
+    ("CRYSTAL", 520, 0.0), ("FLOATROCK", 800, 0.0),
+    ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
+]
+
+def pack(items):
+    """Shelf packer: returns {name: (x, y)} and the used height."""
+    order = sorted(range(len(items)), key=lambda i: (-items[i][2], -items[i][1]))
+    pos = {}
+    x = y = shelf_h = 0
+    for i in order:
+        name, w, h = items[i][0], items[i][1], items[i][2]
+        if x + w + PAD > SHEET_W:
+            x = 0; y += shelf_h + PAD; shelf_h = 0
+        pos[name] = (x, y)
+        x += w + PAD; shelf_h = max(shelf_h, h)
+    return pos, y + shelf_h
+
+def main():
+    pos, used_h = pack(ITEMS)
+    assert used_h <= SHEET_H, "sprite sheet overflow (%d)" % used_h
+    sheet = Image.new("RGBA", (SHEET_W, SHEET_H), (0, 0, 0, 0))
+    for (name, w, h, hx, hy, fn) in ITEMS:
+        im = fn(w, h)
+        assert im.size == (w, h), name
+        sheet.paste(im, pos[name], im)
+    png = os.path.join(ROOT, "assets", "rimrunner_sprites.png")
+    sheet.save(png)
+    with zipfile.ZipFile(png + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(png, os.path.basename(png))
+
+    ids = {it[0]: i for i, it in enumerate(ITEMS)}
+    lines = ["-- GENERATED by tools/gen_sprites.py -- do not edit by hand.",
+             "-- Sheet: assets/rimrunner_sprites.png (%dx%d, %d regions, %d rows used)."
+             % (SHEET_W, SHEET_H, len(ITEMS), used_h), ""]
+    for (name, w, h, hx, hy, fn) in ITEMS:
+        lines.append("REGION_%-12s = %d" % (name, ids[name]))
+    lines += ["", "REGION_COUNT = %d" % len(ITEMS), "",
+              "-- Region sizes in texels (for scale maths).", "REGION_W = {}", "REGION_H = {}"]
+    for (name, w, h, hx, hy, fn) in ITEMS:
+        lines.append("REGION_W[%d] = %d; REGION_H[%d] = %d" % (ids[name], w, ids[name], h))
+    lines += ["", "-- Called once from Game.init(): defines every region of `tex`.",
+              "function Regions.define_all(tex)"]
+    for (name, w, h, hx, hy, fn) in ITEMS:
+        x, y = pos[name]
+        lines.append("    Regions.define(tex, %d, %d, %d, %d, %d, %d, %d)  -- %s"
+                     % (ids[name], x, y, x + w - 1, y + h - 1, hx, hy, name))
+    lines += ["end", "", "-- Roadside props: PROP id (1..PROP_COUNT; 0 = none) -> region, world width,",
+              "-- and K = world units per texel (screen scale = K * perspective scale).",
+              "PROP_COUNT = %d" % len(PROPS), "PROP_REGION = {}", "PROP_K = {}", "PROP_HIT = {}"]
+    for i, (name, ww, hit) in enumerate(PROPS):
+        it = ITEMS[ids[name]]
+        lines.append("PROP_REGION[%d] = %d; PROP_K[%d] = %.4f; PROP_HIT[%d] = %.3f  -- %s"
+                     % (i + 1, ids[name], i + 1, ww / float(it[1]), i + 1, hit, name))
+    for i, (name, ww, hit) in enumerate(PROPS):
+        lines.append("PROP_%s = %d" % (name, i + 1))
+    out = os.path.join(ROOT, "src", "regions_gen.lua")
+    with open(out, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("sheet %dx%d, %d regions, %d rows used; wrote %s" % (SHEET_W, SHEET_H, len(ITEMS), used_h, out))
+
+if __name__ == "__main__":
+    main()

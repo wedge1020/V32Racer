@@ -1,0 +1,398 @@
+-- ============================================================================
+-- TRACK
+--
+-- A course is a ring of fixed-length segments.  Per segment i (0-based):
+--
+--   TRK_CURVE[i]  how hard the road bends at i   (0 straight; + = right, - = left;
+--                 2 gentle, 4 medium, 6 tight)
+--   TRK_HILL[i]   road height (world units) at the START of segment i
+--   TRK_BANK[i]   roll of the road surface at the start of segment i, radians
+--                 (+ = the RIGHT edge is lower, i.e. the road leans right,
+--                  which is the correct way to bank a right-hand curve)
+--   TRK_PROP[i]   pad_lane*4096 + left_id*64 + right_id (pad_lane 0 = none, 1/2/3 = left/centre/right boost pad)
+--
+-- The arrays are allocated once (MAX_SEGS entries) and rewritten by
+-- Track.load(), because v32lua has no garbage collector: nothing here
+-- allocates after start-up.
+--
+-- Courses are written with Track.sec(), which eases the curve, the hill and
+-- the bank in and out together, so a banked corner rolls in smoothly, holds,
+-- and rolls back out.
+-- ============================================================================
+
+Track = {}
+
+TRK_CURVE = {}
+TRK_HILL  = {}
+TRK_BANK  = {}
+TRK_PROP  = {}
+TRK_N     = 0          -- segments in the loaded course
+TRK_LEN   = 0          -- TRK_N * SEG_LEN
+TRK_Y     = 0          -- builder: current road height
+TRK_SEED  = 1
+TRK_COURSE = 0
+
+-- Per-course scenery theme (set by Track.load)
+TH_BACKDROP = 0        -- REGION_BG_*
+TH_SUN      = 1        -- 1 = draw the sun disc
+TH_VOID     = 0        -- 1 = no ground at all (the track floats in space)
+TH_STARS    = 0
+-- Sky gradient (top, mid, horizon), ground (two alternating shades), fog
+TH_SKY0_R = 0; TH_SKY0_G = 0; TH_SKY0_B = 0
+TH_SKY1_R = 0; TH_SKY1_G = 0; TH_SKY1_B = 0
+TH_SKY2_R = 0; TH_SKY2_G = 0; TH_SKY2_B = 0
+TH_GR1_R = 0; TH_GR1_G = 0; TH_GR1_B = 0
+TH_GR2_R = 0; TH_GR2_G = 0; TH_GR2_B = 0
+TH_FOG_R = 0; TH_FOG_G = 0; TH_FOG_B = 0
+TH_RD1 = 0             -- asphalt shade, even stripes
+TH_RD2 = 0             -- asphalt shade, odd stripes
+
+COURSE_NAME = {}
+COURSE_NAME[0] = "SUNSET COAST"
+COURSE_NAME[1] = "RED MESA RUN"
+COURSE_NAME[2] = "NEON SPIRE"
+COURSE_NAME[3] = "SKYLOOP"
+COURSE_BLURB = {}
+COURSE_BLURB[0] = "EASY  - gentle banked curves"
+COURSE_BLURB[1] = "MEDIUM - hills and long banks"
+COURSE_BLURB[2] = "HARD  - steep banks, tight turns"
+COURSE_BLURB[3] = "EXPERT - the road rolls, even on the straights"
+
+PROP_OFF = {}          -- lateral distance (half-road units) a prop of each kind stands at
+
+function Track.init()
+    for i = 0, MAX_SEGS - 1 do
+        TRK_CURVE[i] = 0
+        TRK_HILL[i]  = 0
+        TRK_BANK[i]  = 0
+        TRK_PROP[i]  = 0
+    end
+    for k = 1, PROP_COUNT do
+        PROP_OFF[k] = 1.30 + (PROP_K[k] * REGION_W[PROP_REGION[k]]) * 0.5 / ROAD_HALF
+    end
+end
+
+function Track.reset()
+    for i = 0, MAX_SEGS - 1 do
+        TRK_CURVE[i] = 0
+        TRK_HILL[i]  = 0
+        TRK_BANK[i]  = 0
+        TRK_PROP[i]  = 0
+    end
+    TRK_N = 0
+    TRK_Y = 0
+    TRK_SEED = 1
+end
+
+-- Tiny deterministic generator (period 65536; every intermediate stays far
+-- below 2^24, so it is exact in float32).
+function Track.rnd()
+    TRK_SEED = (TRK_SEED * 75 + 74) % 65537
+    return TRK_SEED / 65537
+end
+
+-- Smooth 0..1 ramp.
+function Track.ease(t)
+    return (1 - math.cos(t * 3.14159265)) * 0.5
+end
+
+-- Append a road section: `enter` segments easing the curve/bank in, `hold`
+-- segments at full value, `leave` segments easing back out.  `hill` is the
+-- total change in road height over the whole section.
+function Track.sec(enter, hold, leave, curve, hill, bank)
+    local total = enter + hold + leave
+    local y0 = TRK_Y
+    local n = TRK_N
+    for i = 0, total - 1 do
+        local e = 1
+        if i < enter then
+            e = Track.ease(i / enter)
+        elseif i >= enter + hold then
+            e = 1 - Track.ease((i - enter - hold + 1) / leave)
+        end
+        TRK_CURVE[n] = curve * e
+        TRK_BANK[n]  = bank * e
+        TRK_HILL[n]  = y0 + hill * Track.ease(i / total)
+        n = n + 1
+    end
+    TRK_N = n
+    TRK_Y = y0 + hill
+end
+
+function Track.straight(n)
+    Track.sec(0, n, 0, 0, 0, 0)
+end
+
+-- A banked section that is NOT a curve: the road rolls while running straight
+-- (the "stunt" bank).  bank in radians, ramps in over `enter`, out over `leave`.
+function Track.roll(enter, hold, leave, bank)
+    Track.sec(enter, hold, leave, 0, 0, bank)
+end
+
+-- Bring the road back to its starting height so the lap joins up.
+function Track.close()
+    local d = -TRK_Y
+    if d > 400 or d < -400 then
+        Track.sec(0, 60, 0, 0, d, 0)
+    else
+        Track.sec(0, 12, 0, 0, d, 0)
+    end
+end
+
+-- Boost pad on segments seg .. seg+len-1 in lane (-1 left, 0 centre, 1 right).
+function Track.pad(seg, len, lane)
+    for i = seg, seg + len - 1 do
+        TRK_PROP[i] = TRK_PROP[i] % 4096 + (lane + 2) * 4096
+    end
+end
+
+-- Scatter roadside props.  a/b/c are PROP ids (0 = skip); `density` is the
+-- chance (0..1) that a given side of a given step gets a prop.
+function Track.decorate(a, b, c, step, density)
+    for i = 6, TRK_N - 1, step do
+        local l = 0
+        local r = 0
+        if Track.rnd() < density then
+            local k = Track.rnd()
+            if k < 0.45 then l = a elseif k < 0.8 then l = b else l = c end
+        end
+        if Track.rnd() < density then
+            local k = Track.rnd()
+            if k < 0.45 then r = a elseif k < 0.8 then r = b else r = c end
+        end
+        TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + l * 64 + r
+    end
+end
+
+-- Corner signs: in every hard bend put chevrons on the OUTSIDE of the curve.
+function Track.signs()
+    for i = 4, TRK_N - 1, 4 do
+        local c = TRK_CURVE[i]
+        if c >= 3.4 then
+            local p = TRK_PROP[i]
+            TRK_PROP[i] = math.floor(p / 4096) * 4096 + PROP_CHEVRON_R * 64 + (p % 64)       -- left side, pointing right
+        elseif c <= -3.4 then
+            local p = TRK_PROP[i]
+            TRK_PROP[i] = math.floor(p / 64) * 64 + PROP_CHEVRON_L   -- right side, pointing left
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- The four courses.  Rough lap time at top speed is segments / 57 seconds.
+-- ----------------------------------------------------------------------------
+function Track.build_course0()
+    -- SUNSET COAST: gentle, wide, a lot of "learn to lean".
+    Track.straight(30)
+    Track.sec(20, 40, 20, 2.2, 0, 0.26)
+    Track.sec(14, 30, 14, 0, 1500, 0)
+    Track.sec(20, 36, 20, -3.0, 0, -0.36)
+    Track.straight(20)
+    Track.sec(18, 24, 18, 3.4, -1500, 0.40)
+    Track.sec(10, 40, 10, 0, 800, 0)
+    Track.sec(22, 50, 22, -2.6, 0, -0.30)
+    Track.sec(16, 0, 16, 3.0, 0, 0.34)
+    Track.sec(16, 0, 16, -3.0, 0, -0.34)
+    Track.sec(16, 0, 16, 3.0, 0, 0.34)
+    Track.straight(50)
+    Track.sec(20, 40, 20, 4.2, 0, 0.50)
+    Track.sec(14, 60, 14, 0, -800, 0)
+    Track.sec(24, 60, 24, -3.6, 0, -0.44)
+    Track.straight(40)
+    Track.sec(20, 30, 20, 2.8, 1800, 0.32)
+    Track.sec(10, 50, 10, 0, -1800, 0)
+    Track.sec(22, 44, 22, 3.8, 0, 0.46)
+    Track.straight(60)
+    Track.sec(18, 36, 18, -4.4, 0, -0.52)
+    Track.sec(20, 70, 20, 0, 0, 0)
+    Track.sec(20, 40, 20, 3.2, 0, 0.38)
+    Track.straight(40)
+    Track.close()
+    Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(700, 6, 1); Track.pad(1080, 6, 0); Track.pad(1360, 6, -1)
+    Track.decorate(PROP_PINE, PROP_BUSHTREE, PROP_PALM, 3, 0.55)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_HILLS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
+    TH_SKY0_R = 70;  TH_SKY0_G = 130; TH_SKY0_B = 220
+    TH_SKY1_R = 150; TH_SKY1_G = 190; TH_SKY1_B = 235
+    TH_SKY2_R = 255; TH_SKY2_G = 214; TH_SKY2_B = 170
+    TH_GR1_R = 44;  TH_GR1_G = 150; TH_GR1_B = 60
+    TH_GR2_R = 36;  TH_GR2_G = 130; TH_GR2_B = 52
+    TH_FOG_R = 236; TH_FOG_G = 210; TH_FOG_B = 190
+    TH_RD1 = 78; TH_RD2 = 70
+end
+
+function Track.build_course1()
+    -- RED MESA RUN: long banks, rolling hills.
+    Track.straight(30)
+    Track.sec(24, 50, 24, 3.0, 1200, 0.36)
+    Track.sec(14, 30, 14, 0, 1400, 0)
+    Track.sec(24, 40, 24, -4.0, -1600, -0.48)
+    Track.sec(12, 40, 12, 0, 1000, 0)
+    Track.sec(18, 20, 18, 4.6, 0, 0.55)
+    Track.sec(18, 20, 18, -4.6, 0, -0.55)
+    Track.sec(18, 20, 18, 4.6, -1200, 0.55)
+    Track.straight(50)
+    Track.sec(28, 70, 28, 3.4, 2200, 0.40)
+    Track.sec(10, 60, 10, 0, -2200, 0)
+    Track.sec(26, 60, 26, -5.0, 0, -0.60)
+    Track.roll(30, 40, 30, 0.45)
+    Track.sec(24, 40, 24, 4.2, 0, 0.50)
+    Track.straight(40)
+    Track.sec(20, 24, 20, -3.8, 1600, -0.46)
+    Track.sec(20, 24, 20, 3.8, -1600, 0.46)
+    Track.sec(20, 24, 20, -3.8, 1600, -0.46)
+    Track.sec(14, 50, 14, 0, -1600, 0)
+    Track.sec(30, 90, 30, 4.0, 0, 0.48)
+    Track.straight(60)
+    Track.sec(22, 40, 22, -5.4, 0, -0.64)
+    Track.sec(18, 50, 18, 0, 800, 0)
+    Track.sec(24, 40, 24, 3.6, -800, 0.42)
+    Track.sec(18, 60, 18, 0, 0, 0)
+    Track.sec(20, 30, 20, -3.0, 0, -0.36)
+    Track.straight(40)
+    Track.close()
+    Track.pad(100, 6, 0); Track.pad(380, 6, 1); Track.pad(720, 6, -1); Track.pad(1100, 6, 0)
+    Track.pad(1500, 6, 1); Track.pad(1820, 6, -1)
+    Track.decorate(PROP_CACTUS, PROP_ROCK, PROP_MESA, 3, 0.55)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_MESAS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
+    TH_SKY0_R = 52;  TH_SKY0_G = 74;  TH_SKY0_B = 150
+    TH_SKY1_R = 220; TH_SKY1_G = 120; TH_SKY1_B = 90
+    TH_SKY2_R = 255; TH_SKY2_G = 190; TH_SKY2_B = 110
+    TH_GR1_R = 196; TH_GR1_G = 112; TH_GR1_B = 70
+    TH_GR2_R = 178; TH_GR2_G = 98;  TH_GR2_B = 60
+    TH_FOG_R = 240; TH_FOG_G = 170; TH_FOG_B = 120
+    TH_RD1 = 82; TH_RD2 = 74
+end
+
+function Track.build_course2()
+    -- NEON SPIRE: night city, steep banks, tight esses.
+    Track.straight(24)
+    Track.sec(18, 30, 18, 4.4, 0, 0.62)
+    Track.sec(14, 20, 14, -4.8, 0, -0.68)
+    Track.sec(14, 20, 14, 4.8, 1500, 0.68)
+    Track.sec(14, 40, 14, 0, -1500, 0)
+    Track.sec(24, 50, 24, -5.2, 0, -0.74)
+    Track.roll(24, 30, 24, 0.80)
+    Track.sec(22, 30, 22, 5.0, 2000, 0.70)
+    Track.sec(10, 60, 10, 0, -2000, 0)
+    Track.sec(16, 16, 16, -4.6, 0, -0.64)
+    Track.sec(16, 16, 16, 4.6, 0, 0.64)
+    Track.sec(16, 16, 16, -4.6, 0, -0.64)
+    Track.sec(16, 16, 16, 4.6, 0, 0.64)
+    Track.straight(60)
+    Track.sec(26, 80, 26, -4.2, 1600, -0.60)
+    Track.sec(10, 40, 10, 0, -1600, 0)
+    Track.roll(20, 30, 20, -0.85)
+    Track.sec(20, 40, 20, 5.8, 0, 0.82)
+    Track.sec(24, 60, 24, -3.4, 0, -0.50)
+    Track.straight(50)
+    Track.sec(18, 24, 18, 5.4, 1200, 0.76)
+    Track.sec(18, 24, 18, -5.4, -1200, -0.76)
+    Track.sec(30, 100, 30, 4.4, 0, 0.64)
+    Track.straight(70)
+    Track.sec(22, 30, 22, -6.0, 0, -0.84)
+    Track.sec(18, 60, 18, 0, 0, 0)
+    Track.sec(24, 36, 24, 4.0, 0, 0.58)
+    Track.straight(60)
+    Track.close()
+    Track.pad(90, 6, -1); Track.pad(360, 6, 0); Track.pad(640, 6, 1); Track.pad(980, 6, 0)
+    Track.pad(1300, 6, -1); Track.pad(1700, 6, 1); Track.pad(2000, 6, 0)
+    Track.decorate(PROP_PYLON, PROP_TOWER, PROP_LAMP, 3, 0.62)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_CITY; TH_SUN = 0; TH_VOID = 0; TH_STARS = 1
+    TH_SKY0_R = 10;  TH_SKY0_G = 6;   TH_SKY0_B = 38
+    TH_SKY1_R = 60;  TH_SKY1_G = 20;  TH_SKY1_B = 100
+    TH_SKY2_R = 214; TH_SKY2_G = 60;  TH_SKY2_B = 150
+    TH_GR1_R = 26;  TH_GR1_G = 22;  TH_GR1_B = 52
+    TH_GR2_R = 20;  TH_GR2_G = 16;  TH_GR2_B = 44
+    TH_FOG_R = 150; TH_FOG_G = 50;  TH_FOG_B = 130
+    TH_RD1 = 58; TH_RD2 = 50
+end
+
+function Track.build_course3()
+    -- SKYLOOP: a ribbon in the void.  The road rolls hard, even on straights.
+    Track.straight(24)
+    Track.roll(30, 30, 30, 0.9)
+    Track.roll(30, 30, 30, -0.9)
+    Track.sec(24, 40, 24, 4.0, 0, 0.60)
+    Track.sec(24, 30, 24, -4.8, 1400, -0.90)
+    Track.sec(12, 30, 12, 0, -1400, 0)
+    Track.sec(20, 40, 20, 5.6, 0, 1.00)
+    Track.roll(26, 30, 26, -1.00)
+    Track.sec(20, 20, 20, -5.0, 0, -0.84)
+    Track.sec(20, 20, 20, 5.0, 1800, 0.84)
+    Track.sec(20, 20, 20, -5.0, -1800, -0.84)
+    Track.straight(50)
+    Track.roll(40, 40, 40, 1.10)
+    Track.sec(24, 60, 24, 4.6, 0, 0.70)
+    Track.roll(30, 20, 30, -0.80)
+    Track.sec(26, 50, 26, -6.0, 2200, -1.00)
+    Track.sec(10, 50, 10, 0, -2200, 0)
+    Track.sec(18, 24, 18, 5.6, 0, 0.90)
+    Track.sec(18, 24, 18, -5.6, 0, -0.90)
+    Track.sec(18, 24, 18, 5.6, 0, 0.90)
+    Track.sec(18, 24, 18, -5.6, 0, -0.90)
+    Track.straight(60)
+    Track.roll(36, 50, 36, 0.95)
+    Track.sec(30, 80, 30, -4.4, 0, -0.66)
+    Track.roll(30, 40, 30, -0.9)
+    Track.sec(24, 40, 24, 6.2, 0, 1.00)
+    Track.straight(70)
+    Track.sec(20, 30, 20, -5.2, 1500, -0.86)
+    Track.sec(14, 60, 14, 0, -1500, 0)
+    Track.straight(50)
+    Track.close()
+    Track.pad(100, 6, 0); Track.pad(340, 6, -1); Track.pad(620, 6, 1); Track.pad(940, 6, 0)
+    Track.pad(1280, 6, -1); Track.pad(1640, 6, 1); Track.pad(1960, 6, 0); Track.pad(2200, 6, -1)
+    Track.decorate(PROP_CRYSTAL, PROP_FLOATROCK, PROP_PYLON, 4, 0.50)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_SPACE; TH_SUN = 0; TH_VOID = 1; TH_STARS = 1
+    TH_SKY0_R = 4;   TH_SKY0_G = 4;   TH_SKY0_B = 20
+    TH_SKY1_R = 22;  TH_SKY1_G = 12;  TH_SKY1_B = 70
+    TH_SKY2_R = 70;  TH_SKY2_G = 40;  TH_SKY2_B = 150
+    TH_GR1_R = 8;   TH_GR1_G = 6;   TH_GR1_B = 28
+    TH_GR2_R = 12;  TH_GR2_G = 8;   TH_GR2_B = 36
+    TH_FOG_R = 40;  TH_FOG_G = 24;  TH_FOG_B = 100
+    TH_RD1 = 70; TH_RD2 = 60
+end
+
+-- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
+function Track.load(c)
+    Track.reset()
+    TRK_COURSE = c
+    if c == 0 then
+        Track.build_course0()
+    elseif c == 1 then
+        Track.build_course1()
+    elseif c == 2 then
+        Track.build_course2()
+    else
+        Track.build_course3()
+    end
+    TRK_LEN = TRK_N * SEG_LEN
+end
+
+-- Wrapped lookups used by game logic (not by the per-frame renderer).
+function Track.curve_at(z)
+    local i = math.floor(z / SEG_LEN) % TRK_N
+    return TRK_CURVE[i]
+end
+
+function Track.bank_at(z)
+    local s = z / SEG_LEN
+    local i = math.floor(s)
+    local f = s - i
+    local a = i % TRK_N
+    local b = (i + 1) % TRK_N
+    return TRK_BANK[a] + (TRK_BANK[b] - TRK_BANK[a]) * f
+end
+
+function Track.hill_at(z)
+    local s = z / SEG_LEN
+    local i = math.floor(s)
+    local f = s - i
+    local a = i % TRK_N
+    local b = (i + 1) % TRK_N
+    return TRK_HILL[a] + (TRK_HILL[b] - TRK_HILL[a]) * f
+end

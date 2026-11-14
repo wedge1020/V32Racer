@@ -1,0 +1,171 @@
+-- ============================================================================
+-- RIVALS
+--
+-- Seven computer-driven craft.  All state lives in fixed arrays indexed by
+-- rival number (0..RIVAL_COUNT-1): no per-frame allocation.
+--
+--   RIV_Z[i]    distance along the track, continuous across laps (0 = the
+--               start line of lap 1; negative on the starting grid)
+--   RIV_X[i]    lateral position, half-road units
+--   RIV_V[i]    speed, units per frame
+--   RIV_TOP[i]  the speed this driver would like to hold on a straight
+--   RIV_LANE[i] the lane (lateral target) the driver is aiming for
+--
+-- Rivals.prepare() fills the RV_* arrays the renderer reads: the rivals that
+-- are on screen, sorted FAR to NEAR (so the painter's pass meets them in order).
+-- ============================================================================
+
+Rivals = {}
+
+RIV_Z    = {}
+RIV_X    = {}
+RIV_V    = {}
+RIV_TOP  = {}
+RIV_LANE = {}
+RIV_R    = {}
+RIV_G    = {}
+RIV_B    = {}
+RIV_BUMP = {}          -- frames left on the "just bumped" cool-down
+
+RV_CNT = 0
+RV_N   = {}            -- segment (relative to the camera segment) the rival is in
+RV_T   = {}            -- 0..1 position inside that segment
+RV_X   = {}
+RV_R   = {}
+RV_G   = {}
+RV_B   = {}
+
+function Rivals.init()
+    for i = 0, RIVAL_COUNT - 1 do
+        RIV_Z[i] = 0; RIV_X[i] = 0; RIV_V[i] = 0; RIV_TOP[i] = 0; RIV_LANE[i] = 0
+        RIV_R[i] = 255; RIV_G[i] = 255; RIV_B[i] = 255; RIV_BUMP[i] = 0
+        RV_N[i] = 0; RV_T[i] = 0; RV_X[i] = 0; RV_R[i] = 255; RV_G[i] = 255; RV_B[i] = 255
+    end
+    -- Livery (the rival sprite is light grey, so these tint it).
+    RIV_R[0] = 90;  RIV_G[0] = 160; RIV_B[0] = 255
+    RIV_R[1] = 80;  RIV_G[1] = 220; RIV_B[1] = 120
+    RIV_R[2] = 255; RIV_G[2] = 170; RIV_B[2] = 60
+    RIV_R[3] = 210; RIV_G[3] = 100; RIV_B[3] = 255
+    RIV_R[4] = 255; RIV_G[4] = 110; RIV_B[4] = 170
+    RIV_R[5] = 70;  RIV_G[5] = 230; RIV_B[5] = 230
+    RIV_R[6] = 255; RIV_G[6] = 240; RIV_B[6] = 90
+end
+
+-- Lay the field out on the starting grid: rows of two, 520 units apart, the
+-- front row just behind the line.  The player takes the last slot.
+function Rivals.reset(course)
+    local skill = 0.90 + course * 0.025
+    for i = 0, RIVAL_COUNT - 1 do
+        local row = i // 2
+        local col = i % 2
+        RIV_Z[i]    = -260 - row * 520
+        RIV_X[i]    = col * 0.9 - 0.45
+        RIV_LANE[i] = RIV_X[i]
+        RIV_V[i]    = 0
+        RIV_TOP[i]  = MAX_SPEED * (skill - 0.12 + i * 0.020)
+        RIV_BUMP[i] = 0
+    end
+end
+
+-- Where the player starts (the 8th grid slot).
+function Rivals.player_start_z()
+    return -260 - 3 * 520 - 520
+end
+
+function Rivals.player_start_x()
+    return 0.45
+end
+
+function Rivals.update(dt, pz, px, racing)
+    local L = TRK_LEN
+    for i = 0, RIVAL_COUNT - 1 do
+        local z = RIV_Z[i]
+        local v = RIV_V[i]
+        if racing == 1 then
+            local c = Track.curve_at(z + 400)
+            if c < 0 then c = -c end
+            local target = RIV_TOP[i] * (1 - 0.042 * c)
+            -- rubber band: back off when far ahead, push when well behind
+            local gap = z - pz
+            if gap > 14000 then
+                target = target * 0.90
+            elseif gap < -7000 then
+                target = target * 1.07
+            end
+            -- keep clear of whoever is just ahead in the same lane
+            if (i + system.frames()) % 3 == 0 then
+                local lane = RIV_LANE[i]
+                local blocked = 0
+                for j = 0, RIVAL_COUNT - 1 do
+                    if j ~= i then
+                        local dz = RIV_Z[j] - z
+                        if dz > 0 and dz < 2200 and math.abs(RIV_X[j] - RIV_X[i]) < 0.42 then
+                            blocked = 1
+                            if RIV_V[j] < target then target = RIV_V[j] end
+                            if RIV_X[i] > 0 then lane = RIV_X[i] - 0.8 else lane = RIV_X[i] + 0.8 end
+                        end
+                    end
+                end
+                local dzp = pz - z
+                if dzp > 0 and dzp < 2200 and math.abs(px - RIV_X[i]) < 0.42 then
+                    if RIV_X[i] > px then lane = px + 0.75 else lane = px - 0.75 end
+                end
+                if blocked == 0 and math.abs(lane) > 0.8 then lane = lane * 0.6 end
+                if lane > 0.82 then lane = 0.82 end
+                if lane < -0.82 then lane = -0.82 end
+                RIV_LANE[i] = lane
+            end
+            local dv = target - v
+            if dv > 0.7 then dv = 0.7 end
+            if dv < -2.5 then dv = -2.5 end
+            v = v + dv * dt
+        else
+            v = 0
+        end
+        RIV_V[i] = v
+        RIV_Z[i] = z + v * dt
+        local dxl = RIV_LANE[i] - RIV_X[i]
+        if dxl > 0.012 then dxl = 0.012 end
+        if dxl < -0.012 then dxl = -0.012 end
+        RIV_X[i] = RIV_X[i] + dxl * dt
+        if RIV_BUMP[i] > 0 then RIV_BUMP[i] = RIV_BUMP[i] - dt end
+    end
+end
+
+-- Build the sorted list of on-screen rivals for the renderer.
+-- `base` is the camera's segment number (floor(pos / SEG_LEN)).
+function Rivals.prepare(base)
+    local N = TRK_N
+    local L = TRK_LEN
+    local DRAW = RD_DRAW
+    local cnt = 0
+    for i = 0, RIVAL_COUNT - 1 do
+        local rz = (RIV_Z[i] + 4 * L) % L
+        local seg = math.floor(rz / SEG_LEN)
+        local n = (seg - base + N) % N
+        if n >= 4 and n < DRAW then
+            -- insertion into the descending list
+            local j = cnt
+            while j > 0 and RV_N[j - 1] < n do
+                RV_N[j] = RV_N[j - 1]; RV_T[j] = RV_T[j - 1]; RV_X[j] = RV_X[j - 1]
+                RV_R[j] = RV_R[j - 1]; RV_G[j] = RV_G[j - 1]; RV_B[j] = RV_B[j - 1]
+                j = j - 1
+            end
+            RV_N[j] = n
+            RV_T[j] = rz / SEG_LEN - seg
+            RV_X[j] = RIV_X[i]
+            RV_R[j] = RIV_R[i]; RV_G[j] = RIV_G[i]; RV_B[j] = RIV_B[i]
+            cnt = cnt + 1
+        end
+    end
+    RV_CNT = cnt
+end
+
+-- Number of rivals ahead of distance `z` (the player's race position - 1).
+function Rivals.count_ahead(z)
+    local c = 0
+    for i = 0, RIVAL_COUNT - 1 do
+        if RIV_Z[i] > z then c = c + 1 end
+    end
+    return c
+end

@@ -1,2 +1,114 @@
-# rimrunner
-Vircon32 Lua-based racing game
+# RIMRUNNER
+
+A 2.5D banking hover-racer for the Vircon32, written in Lua and built with
+`v32lua`.  Think Pole Position / Rad Racer / F-Zero, but the road *rolls*:
+corners are banked, a few straights corkscrew, and your craft banks with it.
+Three laps, seven AI rivals, four courses, boost pads, a title/attract mode,
+course select, countdown, results with best times on the memory card, and a
+pause menu.
+
+> **Status: written and compiled, never run.** It compiles cleanly with
+> `v32lua`, and a headless texlua harness (`tools/preview/smoke.lua`) plays
+> every state on every course (an autopilot finishes all four).  It has NOT
+> been seen on a Vircon32 emulator or console, so look and feel, GPU cost
+> and bank direction are untested - see *Things to check first*.
+
+## Build
+
+    make            # bin/rimrunner.v32 (+ bin/rimrunnerOpt.v32 if v32opt is installed)
+    make debug      # with -g
+    make clean / make mrproper
+
+Needs `v32lua`, the Vircon32 tools (png2vircon, wav2vircon, packrom,
+assemble or v32as) and `ffmpeg` for the music.  The Makefile is nostalgick's.
+
+## Controls
+
+| | |
+|---|---|
+| D-pad left/right | steer |
+| A | accelerate (and confirm in menus) |
+| B | brake (back in menus) |
+| L / R | lean onto the left / right shoulder: more grip on a bank, costs speed |
+| START | pause menu |
+| Y | toggle the CPU/GPU debug readout |
+
+Physics: banked road pulls you toward its low side and centrifugal force
+throws you to the outside; leaning and steering fight both.  Steep banks
+have rails.  Boost pads give a speed burst.  Rivals rubber-band.
+
+## Things to check first
+
+1. **Bank direction.** The GPU rotation sign is unverified.  If the road
+   leans the wrong way out of a turn, pause and flip BANK DIRECTION (stored
+   on the memory card), or set `ROT_SIGN` in `src/constants.lua`.
+2. **Frame rate.** Roughly 7-9 screens of GPU fill per frame.  The debug
+   readout (Y) shows CPU and GPU use; the pause menu has a quality setting
+   and an automatic governor lowers it if frames keep doubling.
+3. **Handling.** All the numbers are in `src/constants.lua`
+   (`BANK_PULL`, `CENTRIFUGAL`, `STEER_RATE`, `MAX_SPEED`, ...).  A 3-lap race
+   is about 1.5-2 minutes at full pace.
+
+## Performance
+
+The Vircon32 GPU has a budget of 9 screens of pixels per frame; every draw is
+charged its whole scaled region size (capped at one screen, x1.15 if scaled,
++0.25 if rotated) *whether or not it is on screen*, and once the budget is
+spent every later draw that frame is silently dropped.  The CPU has about
+250,000 cycles per frame.  The first version of the renderer averaged ~11.5
+screens and ~650 draws per frame (unplayable); this one averages 3.5-4.3
+screens (worst frame about 6) and ~310-390 draws, with about a third of
+the Lua work.  How:
+
+* Far segments shorter than a band are merged, so bands are laid by screen
+  pitch (6/8/11 px for high/medium/low) rather than per segment; at most
+  72/56/42 segments are projected.
+* One draw for the rumble strip, one for the asphalt, dashes only on even
+  stripes; no per-band ground stripes.
+* Nothing is drawn below the lowest row the rolled screen can show; the sky
+  is sized to what the roll exposes; the backdrop is a 704 px window of the
+  strip (a scratch region), not two 1024 px draws; props that would be off
+  the side of the screen are skipped.
+* The quality governor steps down when frames double or when the GPU budget
+  is nearly spent.  The pause menu can also set it by hand.
+
+Measure it yourself, headless:
+
+    texlua tools/preview/cost.lua COURSE            # GPU screens, draws, Lua ops
+    texlua tools/preview/prof.lua COURSE            # Lua ops by function
+    texlua tools/preview/cost.lua COURSE 700 f.txt  # dump frame 700's draws, then
+    python3 tools/preview/render.py f.txt assets/rimrunner_sprites.png f.png
+
+(The renderer is approximate but uses the real sprite sheet.)  In the game,
+Y toggles the CPU % and GPU screens-used readout.
+
+## Memory (important)
+
+v32lua has no garbage collector, and in the version this was built with
+`print(x, y, number)` allocates a new string on every call, so a HUD that
+prints numbers runs out of memory after a few minutes.  All HUD numbers are
+therefore printed from a table of strings built once (`Hud.num`).  The
+one-line compiler fix is in print-no-alloc.patch (src/intrinsics/print.c
+should call `__builtin_tostring_scratch_a`).  Never build strings with `..`
+per frame in this game.
+
+## Music
+
+`assets/music/track00..04.m4a` are the tracks you supplied (renamed):
+00 title/menu, 01-04 courses 1-4.  Swap any file (m4a, mp3, ogg, flac or wav,
+same base name) to change the slot.  The Makefile converts with ffmpeg to
+44.1 kHz 16-bit stereo WAV.
+
+## Layout
+
+    rimrunner.lua        cartridge hints, --#include list, init()/game_loop()
+    src/constants.lua    all tuning (file-local constants, folded at compile time)
+    src/track.lua        course builder + the four courses
+    src/road.lua         pseudo-3D renderer, banked bands, haze, props, player craft
+    src/rivals.lua       AI rivals
+    src/player.lua       physics, laps, collisions
+    src/audio.lua  hud.lua  game.lua  regions.lua
+    src/regions_gen.lua  generated by tools/gen_sprites.py
+    tools/gen_sprites.py procedural sprite sheet (needs Pillow)
+    tools/gen_sounds.py  synthesised sound effects (needs numpy)
+    tools/preview/      smoke.lua (headless playthrough), mock.lua, cost.lua, prof.lua, render.py

@@ -1,0 +1,503 @@
+-- ============================================================================
+-- GAME
+--
+-- Top-level state machine and the per-frame update / draw.
+--
+--   TITLE      attract mode: the camera drives course 1 by itself
+--   SELECT     pick a course; the road behind it is that course
+--   COUNTDOWN  grid, 3-2-1-GO
+--   RACE       three laps against seven rivals
+--   FINISH     the craft coasts; results panel
+--
+-- Pause (START) can open over COUNTDOWN / RACE / FINISH.
+-- ============================================================================
+
+Game = {}
+
+local GS_TITLE     = 0
+local GS_SELECT    = 1
+local GS_COUNTDOWN = 2
+local GS_RACE      = 3
+local GS_FINISH    = 4
+
+GM_STATE    = 0
+GM_TIMER    = 0           -- frames spent in the current state
+GM_SEL      = 0           -- course highlighted on the select screen
+GM_COURSE   = 0           -- course being raced
+GM_LAST     = 0           -- system.frames() at the previous update
+GM_DT       = 1
+GM_PAUSED   = 0
+GM_MENU     = 0           -- highlighted pause-menu row
+GM_DEBUG    = 1           -- the CPU / GPU readout (toggled with Y)
+GM_SLOW     = 0           -- frames in this window that took 2+ frames
+GM_HOT      = 0           -- frames in this window that left the GPU under 1.5 screens of budget
+GM_GOV      = 0
+GM_NEWBEST  = 0
+GM_RESULT_PLACE = 0
+GM_BEST     = {}          -- best race time per course, in frames (0 = none)
+GM_CPU      = 0
+GM_GPU      = 0
+
+-- ----------------------------------------------------------------------------
+-- Settings and best times on the memory card
+-- ----------------------------------------------------------------------------
+function Game.save_settings()
+    memcard.save(AU_MUSIC_VOL, MC_MUSIC_VOL)
+    memcard.save(AU_SFX_VOL, MC_SFX_VOL)
+    memcard.save(ROT_SIGN, MC_ROT_SIGN)
+    memcard.save(RD_QUALITY, MC_QUALITY)
+    memcard.save(MC_FLAG_VALUE, MC_FLAG)
+    memcard.title("RIMRUNNER")
+end
+
+function Game.save_best(course, frames)
+    memcard.save(frames, MC_BEST_BASE + course)
+    memcard.save(MC_FLAG_VALUE, MC_FLAG)
+    memcard.title("RIMRUNNER")
+end
+
+function Game.load_settings()
+    for i = 0, COURSE_COUNT - 1 do GM_BEST[i] = 0 end
+    if memcard.load(MC_FLAG) ~= MC_FLAG_VALUE then
+        Game.save_settings()
+        return
+    end
+    AU_MUSIC_VOL = memcard.load(MC_MUSIC_VOL)
+    AU_SFX_VOL = memcard.load(MC_SFX_VOL)
+    local rs = memcard.load(MC_ROT_SIGN)
+    if rs == 1 or rs == -1 then ROT_SIGN = rs end
+    local q = memcard.load(MC_QUALITY)
+    if q ~= nil then Road.set_quality(q) end
+    for i = 0, COURSE_COUNT - 1 do
+        local b = memcard.load(MC_BEST_BASE + i)
+        if b ~= nil and b > 0 then GM_BEST[i] = b end
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Setup
+-- ----------------------------------------------------------------------------
+function Game.init()
+    ioports.gpu.blending("alpha")
+    Regions.define_all(TEX_MAIN)
+    Hud.init()
+    Track.init()
+    Road.init()
+    Rivals.init()
+    Game.load_settings()
+    Track.load(0)
+    GM_LAST = system.frames()
+    Game.enter_title()
+end
+
+function Game.enter_title()
+    GM_STATE = GS_TITLE
+    GM_TIMER = 0
+    Game.attract_reset(0)
+    Audio.engine_stop()
+    Audio.play_music(0)
+    Audio.set_music_volume(AU_MUSIC_VOL)
+end
+
+function Game.enter_select()
+    GM_STATE = GS_SELECT
+    GM_TIMER = 0
+    Game.attract_reset(GM_SEL)
+end
+
+-- Attract mode: the camera drives the loaded course on its own.
+function Game.attract_reset(course)
+    if TRK_COURSE ~= course then Track.load(course) end
+    Player.reset(PLAYER_Z + 400, 0)
+    PL_V = 120
+    RD_SCROLL = 0
+    Rivals.reset(course)
+    RV_CNT = 0
+end
+
+function Game.attract_update(dt)
+    PL_V = 118
+    PL_Z = PL_Z + PL_V * dt
+    if PL_Z > TRK_LEN * 4 then PL_Z = PL_Z - TRK_LEN * 4 end
+    local bank = Track.bank_at(PL_Z)
+    local curve = Track.curve_at(PL_Z)
+    PL_BANK = bank
+    PL_X = 0.35 * math.sin(system.frames() / 70) - curve * 0.05
+    PL_ROLL = PL_ROLL + (bank + math.sin(system.frames() / 70) * 0.05 - PL_ROLL) * 0.15
+    PL_CAMROLL = PL_CAMROLL + (CAM_ROLL_GAIN * PL_ROLL - PL_CAMROLL) * ROLL_SMOOTH
+    RD_SCROLL = RD_SCROLL + curve * PL_V * 0.012 * dt
+    PL_BOB = 0
+end
+
+function Game.start_race(course)
+    GM_COURSE = course
+    if TRK_COURSE ~= course then Track.load(course) end
+    Rivals.reset(course)
+    Player.reset(Rivals.player_start_z(), Rivals.player_start_x())
+    RD_SCROLL = 0
+    GM_STATE = GS_COUNTDOWN
+    GM_TIMER = 0
+    GM_PAUSED = 0
+    GM_SLOW = 0
+    GM_HOT = 0
+    GM_GOV = 0
+    GM_NEWBEST = 0
+    HUD_TOAST_T = 0
+    Audio.play_music(1 + course)
+    Audio.set_music_volume(AU_MUSIC_VOL)
+    Audio.engine_start()
+end
+
+-- ----------------------------------------------------------------------------
+-- Per-frame update
+-- ----------------------------------------------------------------------------
+function Game.update()
+    local f = system.frames()
+    local dt = f - GM_LAST
+    GM_LAST = f
+    if dt < 1 then dt = 1 end
+    if dt > 3 then dt = 3 end
+    GM_DT = dt
+    GM_TIMER = GM_TIMER + 1
+
+    if GM_PAUSED == 1 then
+        Game.update_pause()
+        return
+    end
+
+    if GM_STATE == GS_TITLE then
+        Game.attract_update(dt)
+        if btnp(4) or btnp(5) then
+            Audio.confirm()
+            Game.enter_select()
+        end
+
+    elseif GM_STATE == GS_SELECT then
+        Game.attract_update(dt)
+        local old = GM_SEL
+        if btnp(2) then GM_SEL = GM_SEL - 1 end
+        if btnp(3) then GM_SEL = GM_SEL + 1 end
+        if btnp(0) then GM_SEL = GM_SEL - 1 end
+        if btnp(1) then GM_SEL = GM_SEL + 1 end
+        if GM_SEL < 0 then GM_SEL = COURSE_COUNT - 1 end
+        if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
+        if GM_SEL ~= old then
+            Audio.blip()
+            Game.attract_reset(GM_SEL)
+        end
+        if btnp(5) or btnp(4) then
+            Audio.confirm()
+            Game.start_race(GM_SEL)
+        elseif btnp(6) then
+            Game.enter_title()
+        end
+
+    elseif GM_STATE == GS_COUNTDOWN then
+        Player.update(dt, 0)
+        Rivals.update(dt, PL_Z, PL_X, 0)
+        Audio.engine_update(0.15)
+        local step = GM_TIMER // COUNTDOWN_FR
+        if GM_TIMER % COUNTDOWN_FR == 1 and step < 3 then Audio.beep(0) end
+        if GM_TIMER >= COUNTDOWN_FR * 3 + 1 then
+            Audio.beep(1)
+            GM_STATE = GS_RACE
+            GM_TIMER = 0
+            PL_TIME = 0
+        end
+        if btnp(4) then Game.pause() end
+
+    elseif GM_STATE == GS_RACE then
+        Game.update_race(dt)
+        if btnp(4) then Game.pause() end
+
+    elseif GM_STATE == GS_FINISH then
+        Player.update(dt, 2)
+        Rivals.update(dt, PL_Z, PL_X, 1)
+        Audio.engine_update(PL_V / MAX_SPEED)
+        Game.scroll(dt)
+        if GM_TIMER > 150 and btnp(5) then
+            Audio.confirm()
+            Audio.engine_stop()
+            Game.enter_select()
+            Audio.play_music(0)
+        end
+        if btnp(4) then Game.pause() end
+    end
+    if HUD_TOAST_T > 0 then HUD_TOAST_T = HUD_TOAST_T - dt end
+end
+
+function Game.scroll(dt)
+    RD_SCROLL = RD_SCROLL + PL_CURVE * PL_V * 0.012 * dt
+end
+
+function Game.update_race(dt)
+    PL_EVENT = 0
+    Player.update(dt, 1)
+    Player.laps(dt)
+    Rivals.update(dt, PL_Z, PL_X, 1)
+    Player.rival_contacts()
+    PL_PLACE = Rivals.count_ahead(PL_Z) + 1
+    Audio.engine_update(PL_V / MAX_SPEED)
+    Game.scroll(dt)
+
+    local ev = PL_EVENT
+    if ev == 1 then
+        Audio.lap()
+        if PL_LAP <= RACE_LAPS then
+            Hud.toast("LAP", 90)
+        end
+    elseif ev == 2 then
+        Audio.boost()
+        Hud.toast("BOOST", 60)
+    elseif ev == 3 then
+        Audio.crash()
+        Hud.toast("CRASH", 60)
+    elseif ev == 4 then
+        Audio.bump()
+    elseif ev == 5 then
+        Game.finish_race()
+    end
+
+    -- governor: if the frame rate keeps halving, step the quality down
+    if dt >= 2 then GM_SLOW = GM_SLOW + 1 end
+    GM_GOV = GM_GOV + 1
+    if GM_GOV >= 120 then
+        if (GM_SLOW >= 24 or GM_HOT >= 12) and RD_QUALITY < QUALITY_COUNT - 1 then
+            Road.set_quality(RD_QUALITY + 1)
+            Hud.toast("AUTO QUALITY", 90)
+        end
+        GM_SLOW = 0
+        GM_HOT = 0
+        GM_GOV = 0
+    end
+    if btnp(8) then GM_DEBUG = 1 - GM_DEBUG end
+end
+
+function Game.finish_race()
+    GM_STATE = GS_FINISH
+    GM_TIMER = 0
+    GM_RESULT_PLACE = Rivals.count_ahead(PL_Z)
+    if GM_RESULT_PLACE > 7 then GM_RESULT_PLACE = 7 end
+    Audio.finish()
+    GM_NEWBEST = 0
+    if GM_BEST[GM_COURSE] == 0 or PL_TIME < GM_BEST[GM_COURSE] then
+        GM_BEST[GM_COURSE] = PL_TIME
+        GM_NEWBEST = 1
+        Game.save_best(GM_COURSE, PL_TIME)
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Pause menu
+-- ----------------------------------------------------------------------------
+function Game.pause()
+    GM_PAUSED = 1
+    GM_MENU = 0
+    Audio.engine_pause()
+    Audio.blip()
+end
+
+function Game.unpause()
+    GM_PAUSED = 0
+    Audio.engine_resume()
+    Game.save_settings()
+    GM_LAST = system.frames()
+end
+
+function Game.update_pause()
+    if btnp(2) then GM_MENU = GM_MENU - 1; Audio.blip() end
+    if btnp(3) then GM_MENU = GM_MENU + 1; Audio.blip() end
+    if GM_MENU < 0 then GM_MENU = 5 end
+    if GM_MENU > 5 then GM_MENU = 0 end
+    local adj = 0
+    if btnp(0) then adj = -1 end
+    if btnp(1) then adj = 1 end
+    if GM_MENU == 0 then
+        if btnp(5) or btnp(4) then Game.unpause() end
+    elseif GM_MENU == 1 and adj ~= 0 then
+        Audio.set_music_volume(AU_MUSIC_VOL + adj * 0.1)
+        Audio.blip()
+    elseif GM_MENU == 2 and adj ~= 0 then
+        Audio.set_sfx_volume(AU_SFX_VOL + adj * 0.1)
+        Audio.blip()
+    elseif GM_MENU == 3 and adj ~= 0 then
+        Road.set_quality(RD_QUALITY + adj)
+        Audio.blip()
+    elseif GM_MENU == 4 and (adj ~= 0 or btnp(5)) then
+        ROT_SIGN = -ROT_SIGN
+        Audio.blip()
+    elseif GM_MENU == 5 and btnp(5) then
+        Game.unpause()
+        Audio.engine_stop()
+        Game.enter_select()
+        Audio.play_music(0)
+    end
+    if btnp(4) and GM_MENU ~= 0 then Game.unpause() end
+end
+
+-- ----------------------------------------------------------------------------
+-- Drawing
+-- ----------------------------------------------------------------------------
+function Game.draw_world()
+    local L = TRK_LEN
+    local pos = (PL_Z - PLAYER_Z + 4 * L) % L
+    local base = math.floor(pos / SEG_LEN)
+    ioports.gpu.texture = TEX_MAIN
+    if GM_STATE == GS_TITLE or GM_STATE == GS_SELECT then
+        RV_CNT = 0
+    else
+        Rivals.prepare(base)
+    end
+    local cr = PL_CAMROLL
+    if cr > 0.36 then cr = 0.36 end
+    if cr < -0.36 then cr = -0.36 end
+    Road.render(pos, PL_X, cr)
+    local boosting = 0
+    if PL_BOOST > 0 then boosting = 1 end
+    local sp = PL_V / MAX_SPEED
+    if sp > 1 then sp = 1 end
+    Road.draw_player(PL_ROLL, PL_BANK, cr, PL_BOB, boosting, sp)
+end
+
+function Game.sprite(region, x, y, scale)
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = region
+    ioports.gpu.x = x
+    ioports.gpu.y = y
+    ioports.gpu.scaleX = scale
+    ioports.gpu.scaleY = scale
+    ioports.gpu.multiply = 0xFFFFFFFF
+    ioports.gpu.draw("zoom")
+end
+
+function Game.draw()
+    -- Paused: the world is not redrawn (the last frame is still on screen);
+    -- an opaque menu panel is drawn over it.  That keeps a paused frame cheap.
+    if GM_PAUSED == 1 then
+        Game.draw_pause()
+        return
+    end
+    Game.draw_world()
+    ioports.gpu.multiply = 0xFFFFFFFF
+    if ioports.gpu.pixels < 345600 then GM_HOT = GM_HOT + 1 end
+
+    if GM_STATE == GS_TITLE then
+        Game.sprite(REGION_LOGO, HALF_W, 92, 1.0)
+        Hud.center(HALF_W, 168, "A HOVER-RACER ON THE RIM OF THE ROAD")
+        if (GM_TIMER // 30) % 2 == 0 then
+            Hud.center(HALF_W, 250, "PRESS START")
+        end
+        Hud.center(HALF_W, SCREEN_H - 24, "D-PAD STEER  A GAS  B BRAKE  L/R BANK")
+
+    elseif GM_STATE == GS_SELECT then
+        Game.draw_select()
+
+    elseif GM_STATE == GS_COUNTDOWN then
+        Hud.draw_race()
+        local step = GM_TIMER // COUNTDOWN_FR
+        if step == 0 then
+            Game.sprite(REGION_BIG_3, HALF_W, 120, 1.0)
+        elseif step == 1 then
+            Game.sprite(REGION_BIG_2, HALF_W, 120, 1.0)
+        else
+            Game.sprite(REGION_BIG_1, HALF_W, 120, 1.0)
+        end
+
+    elseif GM_STATE == GS_RACE then
+        Hud.draw_race()
+        if GM_TIMER < 50 then Game.sprite(REGION_BIG_GO, HALF_W, 120, 1.0) end
+
+    elseif GM_STATE == GS_FINISH then
+        Hud.draw_race()
+        Game.draw_results()
+    end
+
+    if GM_PAUSED == 1 then Game.draw_pause() end
+
+    if GM_DEBUG == 1 and (GM_STATE == GS_RACE or GM_STATE == GS_COUNTDOWN) then
+        Hud.draw_debug(system.cycles(), ioports.gpu.pixels)
+    end
+end
+
+function Game.draw_select()
+    rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(0, 0, 0, 120))
+    Hud.center(HALF_W, 24, "SELECT COURSE")
+    for i = 0, COURSE_COUNT - 1 do
+        local y = 70 + i * 52
+        if i == GM_SEL then
+            rectfill(110, y - 8, SCREEN_W - 111, y + 38, rgba(255, 200, 60, 200))
+            rectfill(113, y - 5, SCREEN_W - 114, y + 35, rgba(18, 20, 36, 235))
+            print(126, y, ">")
+        else
+            rectfill(110, y - 8, SCREEN_W - 111, y + 38, rgba(18, 20, 36, 170))
+        end
+        print(150, y, COURSE_NAME[i])
+        print(150, y + 20, COURSE_BLURB[i])
+        if GM_BEST[i] > 0 then
+            print(450, y, "BEST")
+            Hud.time(500, y, GM_BEST[i])
+        end
+    end
+    Hud.center(HALF_W, SCREEN_H - 30, "UP/DOWN CHOOSE   A START   B BACK")
+end
+
+function Game.draw_results()
+    rectfill(150, 90, SCREEN_W - 151, 270, rgba(8, 10, 24, 220))
+    rectfill(150, 90, SCREEN_W - 151, 94, rgba(255, 200, 60))
+    Hud.center(HALF_W, 106, "RACE COMPLETE")
+    Hud.center(HALF_W, 140, PLACE_TXT[GM_RESULT_PLACE])
+    print(190, 176, "TIME")
+    Hud.time(300, 176, PL_TIME)
+    print(190, 198, "BEST LAP")
+    if PL_BEST_LAP > 0 then Hud.time(300, 198, PL_BEST_LAP) end
+    if GM_NEWBEST == 1 then Hud.center(HALF_W, 226, "NEW COURSE RECORD") end
+    if GM_TIMER > 150 and (GM_TIMER // 30) % 2 == 0 then
+        Hud.center(HALF_W, 250, "PRESS A")
+    end
+end
+
+function Game.draw_pause()
+    rectfill(40, 30, SCREEN_W - 41, SCREEN_H - 31, rgba(12, 14, 30, 255))
+    rectfill(40, 30, SCREEN_W - 41, 34, rgba(255, 200, 60, 255))
+    Hud.center(HALF_W, 50, "PAUSED")
+    local y = 100
+    local labels0 = GM_MENU == 0
+    if GM_MENU == 0 then print(180, y, ">") end
+    print(200, y, "RESUME")
+    if GM_MENU == 1 then print(180, y + 30, ">") end
+    print(200, y + 30, "MUSIC VOLUME")
+    Game.draw_dots(430, y + 30, AU_MUSIC_VOL)
+    if GM_MENU == 2 then print(180, y + 60, ">") end
+    print(200, y + 60, "EFFECTS VOLUME")
+    Game.draw_dots(430, y + 60, AU_SFX_VOL)
+    if GM_MENU == 3 then print(180, y + 90, ">") end
+    print(200, y + 90, "QUALITY")
+    if RD_QUALITY == 0 then
+        print(430, y + 90, "HIGH")
+    elseif RD_QUALITY == 1 then
+        print(430, y + 90, "MEDIUM")
+    else
+        print(430, y + 90, "LOW")
+    end
+    if GM_MENU == 4 then print(180, y + 120, ">") end
+    print(200, y + 120, "BANK DIRECTION")
+    if ROT_SIGN == 1 then
+        print(430, y + 120, "NORMAL")
+    else
+        print(430, y + 120, "FLIPPED")
+    end
+    if GM_MENU == 5 then print(180, y + 150, ">") end
+    print(200, y + 150, "QUIT TO MENU")
+    Hud.center(HALF_W, SCREEN_H - 50, "IF THE ROAD LEANS OUT OF A TURN, FLIP BANK DIRECTION")
+end
+
+function Game.draw_dots(x, y, v)
+    local lit = math.floor(v * 10 + 0.5)
+    for i = 0, 9 do
+        if i < lit then
+            rectfill(x + i * 10, y + 2, x + i * 10 + 7, y + 12, rgba(255, 220, 90))
+        else
+            rectfill(x + i * 10, y + 2, x + i * 10 + 7, y + 12, rgba(70, 70, 90))
+        end
+    end
+end
