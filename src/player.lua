@@ -29,6 +29,9 @@ PL_ROLL = 0
 PL_LEAN = 0
 PL_LEAN_IN = 0         -- -1 / 0 / +1: what the shoulder buttons ask for
 PL_CAMROLL = 0
+PL_STAR = 0            -- frames left on the impact-star emote
+PL_ALERT = 0           -- 1 while a faster rival is closing from behind (Rivals sets it)
+PL_RX = 0              -- barrel-roll angle of the road under the craft (camera follows it fully)
 PL_BANK = 0            -- road bank under the craft (last frame)
 PL_CURVE = 0
 PL_BOOST = 0           -- frames of boost left
@@ -48,7 +51,7 @@ PL_EVENT = 0           -- one-shot event flag read by Game: 1 lap, 2 boost, 3 cr
 function Player.reset(z, x)
     PL_Z = z; PL_X = x; PL_V = 0
     PL_ROLL = 0; PL_LEAN = 0; PL_LEAN_IN = 0; PL_CAMROLL = 0
-    PL_BANK = 0; PL_CURVE = 0
+    PL_BANK = 0; PL_CURVE = 0; PL_RX = 0; PL_STAR = 0; PL_ALERT = 0
     PL_BOOST = 0; PL_CRASH = 0; PL_BOB = 0; PL_STEER = 0
     PL_LAP = 1; PL_TIME = 0; PL_LAPTIME = 0; PL_LAST_LAP = 0; PL_BEST_LAP = 0
     PL_FINISHED = 0; PL_PLACE = 1; PL_RAIL = 0; PL_EVENT = 0
@@ -99,6 +102,7 @@ function Player.crash(side)
     PL_V = PL_V * 0.22
     PL_BOOST = 0
     PL_CRASH = 70
+    PL_STAR = 26
     PL_EVENT = 3
     PL_X = -side * 0.9
 end
@@ -109,6 +113,7 @@ function Player.bump(dir, rival_v)
     if PL_V > rival_v then PL_V = rival_v * 0.92 end
     PL_X = PL_X + dir * 0.10
     PL_CRASH = 24
+    PL_STAR = 26
     PL_EVENT = 4
 end
 
@@ -130,6 +135,8 @@ function Player.update(dt, drive)
         gas = 0                     -- finished: coast to a halt
         brake = 1
     end
+    -- upside down the screen is turned about, so left/right swap
+    if math.cos(PL_RX) < 0 then steer = -steer end
     PL_STEER = steer
 
     -- ---- speed ----
@@ -160,7 +167,9 @@ function Player.update(dt, drive)
     -- ---- track under the craft ----
     local bank = Track.bank_at(PL_Z)
     local curve = Track.curve_at(PL_Z)
+    if PL_STAR > 0 then PL_STAR = PL_STAR - dt end
     PL_BANK = bank
+    PL_RX = Track.rollx_at(PL_Z)
     PL_CURVE = curve
     local sp = v / MAX_SPEED
 

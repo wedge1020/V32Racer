@@ -131,3 +131,11 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 * Boost pads: speed lines go to 32 streaks, thicker/longer/brighter, with an extra-long burst for the first ~28 frames.
 * Steep banks (SKYLOOP): camera drop on the bank is capped (the road no longer projects above the horizon), bank is clamped to +-0.85 rad, boost no longer scales centrifugal push, and steep banks have a wall on both edges.
 * Rivals: top speeds raised (about 88-97% of MAX_SPEED on course 0, up to ~104% on SKYLOOP) and a stronger catch-up when left behind.
+
+## v0.7 notes
+
+* **Barrel rolls** (SKYLOOP, two of them): `Track.barrel(n, dir)` rolls the road a full turn; the camera follows (`TRK_RX`, `PL_RX`, `RD_RX`), the roll pivot slides toward screen centre so the road stays visible, left/right swap while upside down.  The road ahead only partly twists away from the craft's own roll angle (`0.30` in `Road.render`).
+* **Anime look, SUNSET COAST first**: `tools/gen_sprites.py` now has `toon()`/`anime()` (posterise + hard alpha + ink outline).  Applied to both cars, PINE/BUSHTREE/PALM/ROCK and the new SAKURA tree; new flat sun, a cloud/peak/ridge backdrop (replaces BG_HILLS) and a pink/violet sky for course 0.  The other courses keep their old palettes.  Backdrop rows now come from `REGION_SY`.
+* **Emotes**: sweat drop over a craft you are catching, impact star on a pass / bump, blinking "!" over you when a faster rival closes from behind.  Logic in `Rivals.update`, drawing in `Road.render` / `Road.draw_player`.
+* `MAX_SEGS` raised to 2800.
+* Preview tools: `tools/preview/barrel.lua`, `tools/preview/emote.lua`.

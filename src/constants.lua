@@ -94,7 +94,7 @@ local HIT_X         = 0.30     -- lateral overlap (half-road units)
 -- track 0 is the title / menu music.
 -- ----------------------------------------------------------------------------
 local COURSE_COUNT  = 4
-local MAX_SEGS      = 2600     -- the arrays are sized for the longest course
+local MAX_SEGS      = 2800     -- the arrays are sized for the longest course
 
 -- ----------------------------------------------------------------------------
 -- SPU channels.  0 = music, 1 = engine (looped, pitch follows speed); the

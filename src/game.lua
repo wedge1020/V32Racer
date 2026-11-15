@@ -351,12 +351,14 @@ function Game.draw_world()
     local cr = PL_CAMROLL
     if cr > 0.36 then cr = 0.36 end
     if cr < -0.36 then cr = -0.36 end
+    RD_RX = PL_RX
+    cr = cr + PL_RX
     Road.render(pos, PL_X, cr)
     local boosting = 0
     if PL_BOOST > 0 then boosting = 1 end
     local sp = PL_V / MAX_SPEED
     if sp > 1 then sp = 1 end
-    Road.draw_player(PL_ROLL, PL_BANK, cr, PL_BOB, boosting, sp)
+    Road.draw_player(PL_ROLL, PL_BANK + PL_RX, cr, PL_BOB, boosting, sp)
     if GM_STATE == GS_RACE then Hud.speedlines(sp, boosting) end
 end
 

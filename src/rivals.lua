@@ -25,6 +25,9 @@ RIV_LANE = {}
 RIV_R    = {}
 RIV_G    = {}
 RIV_B    = {}
+RIV_EMO  = {}          -- emote over the craft: 0 none, 1 sweat drop (being caught), 2 star (just passed)
+RIV_EMT  = {}          -- frames left on a star
+RIV_PDZ  = {}          -- last frame's distance ahead of the player (to spot a pass)
 RIV_BUMP = {}          -- frames left on the "just bumped" cool-down
 
 RV_CNT = 0
@@ -34,11 +37,14 @@ RV_X   = {}
 RV_R   = {}
 RV_G   = {}
 RV_B   = {}
+RV_E   = {}            -- emote kind
+RV_ET  = {}            -- emote timer
 
 function Rivals.init()
     for i = 0, RIVAL_COUNT - 1 do
         RIV_Z[i] = 0; RIV_X[i] = 0; RIV_V[i] = 0; RIV_TOP[i] = 0; RIV_LANE[i] = 0
         RIV_R[i] = 255; RIV_G[i] = 255; RIV_B[i] = 255; RIV_BUMP[i] = 0
+        RIV_EMO[i] = 0; RIV_EMT[i] = 0; RIV_PDZ[i] = 0; RV_E[i] = 0; RV_ET[i] = 0
         RV_N[i] = 0; RV_T[i] = 0; RV_X[i] = 0; RV_R[i] = 255; RV_G[i] = 255; RV_B[i] = 255
     end
     -- Livery (the rival sprite is light grey, so these tint it).
@@ -78,6 +84,7 @@ end
 
 function Rivals.update(dt, pz, px, racing)
     local L = TRK_LEN
+    local alert = 0
     for i = 0, RIVAL_COUNT - 1 do
         local z = RIV_Z[i]
         local v = RIV_V[i]
@@ -129,7 +136,33 @@ function Rivals.update(dt, pz, px, racing)
         if dxl < -0.012 then dxl = -0.012 end
         RIV_X[i] = RIV_X[i] + dxl * dt
         if RIV_BUMP[i] > 0 then RIV_BUMP[i] = RIV_BUMP[i] - dt end
+
+        -- emotes: a sweat drop on a craft you are catching, a star when
+        -- one passes the other, "!" over you when someone fast closes behind
+        local dz = RIV_Z[i] - pz
+        local adx = RIV_X[i] - px
+        if adx < 0 then adx = -adx end
+        if racing == 1 then
+            local pdz = RIV_PDZ[i]
+            if pdz ~= 0 and PL_V > 60 and adx < 0.9 and ((pdz > 0 and dz <= 0) or (pdz < 0 and dz >= 0)) and dz > -700 and dz < 700 then
+                RIV_EMO[i] = 2
+                RIV_EMT[i] = 26
+            end
+            RIV_PDZ[i] = dz
+            if RIV_EMT[i] > 0 then
+                RIV_EMT[i] = RIV_EMT[i] - dt
+                if RIV_EMT[i] <= 0 then RIV_EMO[i] = 0 end
+            elseif dz > 500 and dz < 2800 and adx < 0.75 and PL_V > RIV_V[i] + 8 and PL_V > 90 then
+                RIV_EMO[i] = 1
+            else
+                RIV_EMO[i] = 0
+            end
+            if dz < -500 and dz > -2600 and adx < 0.7 and RIV_V[i] > PL_V + 8 and PL_V > 90 then alert = 1 end
+        else
+            RIV_EMO[i] = 0; RIV_EMT[i] = 0; RIV_PDZ[i] = 0
+        end
     end
+    PL_ALERT = alert
 end
 
 -- Build the sorted list of on-screen rivals for the renderer.
@@ -149,12 +182,14 @@ function Rivals.prepare(base)
             while j > 0 and RV_N[j - 1] < n do
                 RV_N[j] = RV_N[j - 1]; RV_T[j] = RV_T[j - 1]; RV_X[j] = RV_X[j - 1]
                 RV_R[j] = RV_R[j - 1]; RV_G[j] = RV_G[j - 1]; RV_B[j] = RV_B[j - 1]
+                RV_E[j] = RV_E[j - 1]; RV_ET[j] = RV_ET[j - 1]
                 j = j - 1
             end
             RV_N[j] = n
             RV_T[j] = rz / SEG_LEN - seg
             RV_X[j] = RIV_X[i]
             RV_R[j] = RIV_R[i]; RV_G[j] = RIV_G[i]; RV_B[j] = RIV_B[i]
+            RV_E[j] = RIV_EMO[i]; RV_ET[j] = RIV_EMT[i]
             cnt = cnt + 1
         end
     end

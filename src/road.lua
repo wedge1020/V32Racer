@@ -38,6 +38,8 @@ RD_QUALITY = 0
 RD_DRAW    = 100       -- segments drawn
 RD_PITCH   = 4         -- band height in pixels
 RD_SIN     = 0
+RD_PV      = 322   -- y of the pivot the world rolls about (CAR_Y, or nearer screen centre in a barrel roll)
+RD_RX      = 0     -- barrel-roll angle of the road under the craft (set by Game)
 RD_COS     = 1
 RD_ROLL    = 0
 RD_SCROLL  = 0         -- backdrop scroll, pixels (Game advances it with the curve)
@@ -78,12 +80,12 @@ end
 -- cu = horizontal offset from the screen centre, cv = vertical position,
 -- w/h = size in pixels, r/g/b/a = colour.  Expects REGION_SOLID selected.
 function Road.rrect(cu, cv, w, h, r, g, b, a)
-    local sv = cv - CAR_Y
+    local sv = cv - RD_PV
     ioports.gpu.scaleX = w / 8
     ioports.gpu.scaleY = h / 8
     ioports.gpu.angle = -ROT_SIGN * RD_ROLL
     ioports.gpu.x = HALF_W + cu * RD_COS + sv * RD_SIN
-    ioports.gpu.y = CAR_Y - cu * RD_SIN + sv * RD_COS
+    ioports.gpu.y = RD_PV - cu * RD_SIN + sv * RD_COS
     ioports.gpu.multiply = rgba(r, g, b, a)
     ioports.gpu.draw("rotozoom")
 end
@@ -107,8 +109,12 @@ function Road.draw_background()
 
     -- Sky: three stacked rectangles reaching exactly as far as the rolled
     -- screen can see (top edge and half width grow with the roll).
-    local top = CAR_Y - (CAR_Y * cosR + 322 * asin) - 2
-    local wid = 2 * (322 * cosR + CAR_Y * asin) + 6
+    local acos = cosR
+    if acos < 0 then acos = -acos end
+    local ext = RD_PV
+    if SCREEN_H - RD_PV > ext then ext = SCREEN_H - RD_PV end
+    local top = RD_PV - (ext * acos + 322 * asin) - 2
+    local wid = 2 * (322 * acos + ext * asin) + 6
     local b0 = hy - 60
     local b1 = hy - 24
     local b2 = hy + 8
@@ -125,20 +131,20 @@ function Road.draw_background()
     local sv
     if TH_SUN == 1 then
         local su = 150
-        sv = hy - 64 - CAR_Y
+        sv = hy - 64 - RD_PV
         ioports.gpu.region = REGION_SUN
         ioports.gpu.scaleX = 1.1
         ioports.gpu.scaleY = 1.1
         ioports.gpu.angle = -rs * RD_ROLL
         ioports.gpu.x = HALF_W + su * cosR + sv * sinR
-        ioports.gpu.y = CAR_Y - su * sinR + sv * cosR
+        ioports.gpu.y = RD_PV - su * sinR + sv * cosR
         ioports.gpu.multiply = 0xFFFFFFFF
         ioports.gpu.draw("rotozoom")
     end
 
     -- Backdrop: a 704 px window of the 1024 px strip, scrolled; when the
     -- window runs off the end of the strip the rest comes from its start.
-    local by0 = 418 + (TH_BACKDROP - REGION_BG_HILLS) * 98
+    local by0 = REGION_SY[TH_BACKDROP]
     local off = math.floor(RD_SCROLL) % 1024
     local w1 = 704
     if off + w1 > 1024 then w1 = 1024 - off end
@@ -147,7 +153,7 @@ function Road.draw_background()
     ioports.gpu.scaleY = 1
     ioports.gpu.angle = -rs * RD_ROLL
     ioports.gpu.multiply = 0xFFFFFFFF
-    sv = hy + 6 - CAR_Y
+    sv = hy + 6 - RD_PV
     local su = -352
     for k = 0, 1 do
         if k == 1 then
@@ -163,7 +169,7 @@ function Road.draw_background()
             ioports.gpu.hotX = off
             ioports.gpu.hotY = by0 + 96
             ioports.gpu.x = HALF_W + su * cosR + sv * sinR
-            ioports.gpu.y = CAR_Y - su * sinR + sv * cosR
+            ioports.gpu.y = RD_PV - su * sinR + sv * cosR
             ioports.gpu.draw("rotozoom")
         end
     end
@@ -196,6 +202,7 @@ function Road.render(pos, px, roll)
     if asinR < 0 then asinR = -asinR end
     local rs     = ROT_SIGN
     RD_ROLL = roll
+    RD_PV   = CAR_Y + (180 - CAR_Y) * (1 - math.cos(RD_RX)) * 0.5
     RD_SIN  = sinR
     RD_COS  = cosR
 
@@ -213,7 +220,11 @@ function Road.render(pos, px, roll)
     if drop < -CAM_H * 0.50 then drop = -CAM_H * 0.50 end
     local camY   = CAM_H + Track.hill_at(pos + PLAYER_Z) - drop
     -- unrolled rows below this are off the rolled screen: not worth a draw
-    local ylim   = CAR_Y + (SCREEN_H - CAR_Y) * cosR + 330 * asinR + P
+    local acosR  = cosR
+    if acosR < 0 then acosR = -acosR end
+    local ext    = RD_PV
+    if SCREEN_H - RD_PV > ext then ext = SCREEN_H - RD_PV end
+    local ylim   = RD_PV + ext * acosR + 330 * asinR + P
 
     ioports.gpu.texture = TEX_MAIN
     Road.draw_background()
@@ -263,7 +274,12 @@ function Road.render(pos, px, roll)
         local uN = (x - camX) * s
         local vN = HORIZON_Y - s * (TRK_HILL[idx] - camY)
         local wN = s * ROAD_HALF
-        local aN = TRK_BANK[idx] - roll
+        -- barrel roll: the road ahead follows the craft's own roll angle,
+        -- only partly twisting away from it (a full twist fans out)
+        local rxd = TRK_RX[idx] - RD_RX
+        if rxd > 3.14159265 then rxd = rxd - 6.2831853 end
+        if rxd < -3.14159265 then rxd = rxd + 6.2831853 end
+        local aN = TRK_BANK[idx] + RD_RX + rxd * 0.30 - roll
         local pk = TRK_PROP[idx]
 
         if n == DRAW then
@@ -281,7 +297,11 @@ function Road.render(pos, px, roll)
                 local nb = math.floor(hseg / P + 0.5)
                 -- a road that twists quickly needs thinner bands, or each
                 -- one sticks out of the road as a tilted slab
-                local da = aN - aF
+                local dw = aF - aN
+                if dw > 3.14159265 then dw = dw - 6.2831853 end
+                if dw < -3.14159265 then dw = dw + 6.2831853 end
+                aF = aN + dw
+                local da = dw
                 if da < 0 then da = -da end
                 local nt = math.floor(da / 0.14) + 1
                 if nt > 6 then nt = 6 end
@@ -312,9 +332,9 @@ function Road.render(pos, px, roll)
                     local cu = uN + (uF - uN) * t
                     local cw = wN + (wF - wN) * t
                     local ca = aN + (aF - aN) * t
-                    local sv = ym - CAR_Y
+                    local sv = ym - RD_PV
                     local cx = HALF_W + cu * cosR + sv * sinR
-                    local cy = CAR_Y - cu * sinR + sv * cosR
+                    local cy = RD_PV - cu * sinR + sv * cosR
 
                     -- screen-space extent of the band, to skip bands that lie
                     -- wholly off screen (they would still cost fill)
@@ -385,18 +405,18 @@ function Road.render(pos, px, roll)
             ioports.gpu.multiply = rgba(214, 214, 224)
             for side = -1, 1, 2 do
                 local pu = uN + side * wN * 1.12
-                local pv = vN - wN * 0.25 - CAR_Y
+                local pv = vN - wN * 0.25 - RD_PV
                 ioports.gpu.x = HALF_W + pu * cosR + pv * sinR
-                ioports.gpu.y = CAR_Y - pu * sinR + pv * cosR
+                ioports.gpu.y = RD_PV - pu * sinR + pv * cosR
                 ioports.gpu.draw("rotozoom")
             end
             -- chequered banner across the top (hot spot = bottom centre)
-            local bv = vN - wN * 0.5 - CAR_Y
+            local bv = vN - wN * 0.5 - RD_PV
             ioports.gpu.region = REGION_BANNER
             ioports.gpu.scaleX = wN * 2.4 / 512
             ioports.gpu.scaleY = wN * 0.34 / 40
             ioports.gpu.x = HALF_W + uN * cosR + bv * sinR
-            ioports.gpu.y = CAR_Y - uN * sinR + bv * cosR
+            ioports.gpu.y = RD_PV - uN * sinR + bv * cosR
             ioports.gpu.multiply = 0xFFFFFFFF
             ioports.gpu.draw("rotozoom")
             ioports.gpu.region = REGION_SOLID
@@ -409,9 +429,9 @@ function Road.render(pos, px, roll)
         if pk % 4096 ~= 0 and wN > 1.6 and wN < 300 then
             local pl = math.floor((pk % 4096) / 64)
             local pr = pk % 64
-            local sv = vN - CAR_Y
+            local sv = vN - RD_PV
             local bx = HALF_W + uN * cosR + sv * sinR
-            local by = CAR_Y - uN * sinR + sv * cosR
+            local by = RD_PV - uN * sinR + sv * cosR
             ioports.gpu.angle = -rs * roll
             ioports.gpu.multiply = 0xFFFFFFFF
             if pl > 0 then
@@ -453,11 +473,14 @@ function Road.render(pos, px, roll)
             local ru  = uN + (pU - uN) * t
             local rv  = vN + (pV - vN) * t
             local rw  = wN + (pW - wN) * t
-            local ra  = aN + (pA - aN) * t
-            local sv  = rv - CAR_Y
+            local pw  = pA - aN
+            if pw > 3.14159265 then pw = pw - 6.2831853 end
+            if pw < -3.14159265 then pw = pw + 6.2831853 end
+            local ra  = aN + pw * t
+            local sv  = rv - RD_PV
             local lat = RV_X[rvi] * rw
             local bx  = HALF_W + ru * cosR + sv * sinR + lat * math.cos(ra)
-            local by  = CAR_Y - ru * sinR + sv * cosR + lat * math.sin(ra)
+            local by  = RD_PV - ru * sinR + sv * cosR + lat * math.sin(ra)
             local sc  = (CAR_WORLD_W / 96) * rw / ROAD_HALF
             ioports.gpu.angle = rs * ra
             ioports.gpu.scaleX = sc
@@ -471,6 +494,25 @@ function Road.render(pos, px, roll)
             ioports.gpu.multiply = rgba(RV_R[rvi], RV_G[rvi], RV_B[rvi])
             ioports.gpu.draw("rotozoom")
             ioports.gpu.multiply = 0xFFFFFFFF
+            local ek = RV_E[rvi]
+            if ek ~= 0 then
+                -- emote, upright on screen: sweat drop floating over a
+                -- craft being caught, impact star on one just passed
+                local es = sc * 1.15
+                local fl = ((system.frames() // 4) % 4) * 0.6 * sc
+                ioports.gpu.angle = 0
+                ioports.gpu.scaleX = es
+                ioports.gpu.scaleY = es
+                ioports.gpu.x = bx
+                if ek == 1 then
+                    ioports.gpu.region = REGION_EMO_DROP
+                    ioports.gpu.y = by - 58 * sc - fl
+                else
+                    ioports.gpu.region = REGION_EMO_STAR
+                    ioports.gpu.y = by - 30 * sc
+                end
+                ioports.gpu.draw("rotozoom")
+            end
             ioports.gpu.region = REGION_SOLID
             rvi = rvi + 1
             if rvi < rv_cnt then next_rn = RV_N[rvi] else next_rn = -1 end
@@ -495,6 +537,11 @@ end
 function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     local rs = ROT_SIGN
     local sc = (FOCAL / PLAYER_Z) * CAR_WORLD_W / 96
+    -- the craft sits where the (rolled) world carries it: CAR_Y when the
+    -- pivot is the craft itself, up the screen during a barrel roll
+    local dv = CAR_Y - RD_PV
+    local ax = HALF_W + dv * RD_SIN
+    local ay = RD_PV + dv * RD_COS
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.multiply = 0xFFFFFFFF
 
@@ -503,14 +550,14 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     ioports.gpu.scaleX = sc * 1.1
     ioports.gpu.scaleY = sc * 1.1
     ioports.gpu.angle = rs * (bank - roll)
-    ioports.gpu.x = HALF_W
-    ioports.gpu.y = CAR_Y + 3
+    ioports.gpu.x = ax
+    ioports.gpu.y = ay + 3
     ioports.gpu.draw("rotozoom")
 
     local ang = car_ang - roll
     local ca = math.cos(ang)
     local sa = math.sin(ang)
-    local cy = CAR_Y + bob
+    local cy = ay + bob
 
     -- thrusters flicker on the frame counter
     local fr = REGION_FLAME0 + (system.frames() // 3) % 2
@@ -523,7 +570,7 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     for k = 0, 1 do
         local ox = (k * 2 - 1) * 22 * sc
         local oy = -3 * sc
-        ioports.gpu.x = HALF_W + ox * ca - oy * sa
+        ioports.gpu.x = ax + ox * ca - oy * sa
         ioports.gpu.y = cy + ox * sa + oy * ca
         ioports.gpu.draw("rotozoom")
     end
@@ -532,8 +579,29 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     ioports.gpu.scaleX = sc
     ioports.gpu.scaleY = sc
     ioports.gpu.angle = rs * ang
-    ioports.gpu.x = HALF_W
+    ioports.gpu.x = ax
     ioports.gpu.y = cy
     ioports.gpu.draw("rotozoom")
+
+    -- emotes over the craft: "!" while someone fast closes in behind
+    -- (blinking), a star on impact
+    if PL_STAR > 0 then
+        ioports.gpu.region = REGION_EMO_STAR
+        local pul = 1.0 + (PL_STAR % 6) * 0.05
+        ioports.gpu.angle = 0
+        ioports.gpu.scaleX = sc * 1.3 * pul
+        ioports.gpu.scaleY = sc * 1.3 * pul
+        ioports.gpu.x = ax
+        ioports.gpu.y = cy - 34 * sc
+        ioports.gpu.draw("rotozoom")
+    elseif PL_ALERT == 1 and (system.frames() // 7) % 2 == 0 then
+        ioports.gpu.region = REGION_EMO_EXCL
+        ioports.gpu.angle = 0
+        ioports.gpu.scaleX = sc * 1.25
+        ioports.gpu.scaleY = sc * 1.25
+        ioports.gpu.x = ax
+        ioports.gpu.y = cy - 62 * sc
+        ioports.gpu.draw("rotozoom")
+    end
     ioports.gpu.region = REGION_SOLID
 end

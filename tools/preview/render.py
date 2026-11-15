@@ -30,7 +30,7 @@ for l in lines:
         img.alpha_composite(t, (min(x1, x2), min(y1, y2))) if min(x1,x2)>=0 and min(y1,y2)>=0 else None
     elif p[0] == "D":
         r = int(p[1]); x, y, sx, sy, ang = map(float, p[2:7]); mul = int(p[7])
-        if r == 40:
+        if r == 60:
             mnx, mny, mxx, mxy, hx, hy = map(int, p[8:14])
         else:
             if r not in reg: continue

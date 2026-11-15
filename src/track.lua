@@ -25,6 +25,7 @@ Track = {}
 TRK_CURVE = {}
 TRK_HILL  = {}
 TRK_BANK  = {}
+TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi, camera follows it fully)
 TRK_PROP  = {}
 TRK_N     = 0          -- segments in the loaded course
 TRK_LEN   = 0          -- TRK_N * SEG_LEN
@@ -66,6 +67,7 @@ function Track.init()
         TRK_CURVE[i] = 0
         TRK_HILL[i]  = 0
         TRK_BANK[i]  = 0
+        TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
     end
     for k = 1, PROP_COUNT do
@@ -78,6 +80,7 @@ function Track.reset()
         TRK_CURVE[i] = 0
         TRK_HILL[i]  = 0
         TRK_BANK[i]  = 0
+        TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
     end
     TRK_N = 0
@@ -113,6 +116,7 @@ function Track.sec(enter, hold, leave, curve, hill, bank)
         end
         TRK_CURVE[n] = curve * e
         TRK_BANK[n]  = bank * e
+        TRK_RX[n]    = 0
         TRK_HILL[n]  = y0 + hill * Track.ease(i / total)
         n = n + 1
     end
@@ -128,6 +132,25 @@ end
 -- (the "stunt" bank).  bank in radians, ramps in over `enter`, out over `leave`.
 function Track.roll(enter, hold, leave, bank)
     Track.sec(enter, hold, leave, 0, 0, bank)
+end
+
+-- A barrel roll: the road turns one full revolution about its own axis over
+-- `n` segments (dir = 1 clockwise, -1 anticlockwise), straight and level, then
+-- carries on the right way up.  The camera rolls with it.
+function Track.barrel(n, dir)
+    local y0 = TRK_Y
+    local m = TRK_N
+    for i = 0, n - 1 do
+        TRK_CURVE[m] = 0
+        TRK_BANK[m]  = 0
+        TRK_HILL[m]  = y0
+        local a = 6.2831853 * Track.ease(i / (n - 1))
+        if dir < 0 then a = 6.2831853 - a end
+        if i == n - 1 then a = 0 end        -- one whole turn == none: the next piece starts level
+        TRK_RX[m] = a
+        m = m + 1
+    end
+    TRK_N = m
 end
 
 -- Bring the road back to its starting height so the lap joins up.
@@ -210,15 +233,15 @@ function Track.build_course0()
     Track.straight(40)
     Track.close()
     Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(700, 6, 1); Track.pad(1080, 6, 0); Track.pad(1360, 6, -1)
-    Track.decorate(PROP_PINE, PROP_BUSHTREE, PROP_PALM, 3, 0.55)
+    Track.decorate(PROP_SAKURA, PROP_PINE, PROP_PALM, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_HILLS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
-    TH_SKY0_R = 70;  TH_SKY0_G = 130; TH_SKY0_B = 220
-    TH_SKY1_R = 150; TH_SKY1_G = 190; TH_SKY1_B = 235
-    TH_SKY2_R = 255; TH_SKY2_G = 214; TH_SKY2_B = 170
-    TH_GR1_R = 44;  TH_GR1_G = 150; TH_GR1_B = 60
-    TH_GR2_R = 36;  TH_GR2_G = 130; TH_GR2_B = 52
-    TH_FOG_R = 236; TH_FOG_G = 210; TH_FOG_B = 190
+    TH_SKY0_R = 86;  TH_SKY0_G = 88;  TH_SKY0_B = 196
+    TH_SKY1_R = 238; TH_SKY1_G = 120; TH_SKY1_B = 168
+    TH_SKY2_R = 255; TH_SKY2_G = 196; TH_SKY2_B = 140
+    TH_GR1_R = 96;  TH_GR1_G = 196; TH_GR1_B = 120
+    TH_GR2_R = 84;  TH_GR2_G = 178; TH_GR2_B = 108
+    TH_FOG_R = 255; TH_FOG_G = 190; TH_FOG_B = 170
     TH_ROADSET = 0; TH_RD1 = 78; TH_RD2 = 70
 end
 
@@ -316,6 +339,9 @@ function Track.build_course3()
     Track.straight(24)
     Track.roll(30, 30, 30, 0.9)
     Track.roll(30, 30, 30, -0.9)
+    Track.straight(20)
+    Track.barrel(110, 1)
+    Track.straight(20)
     Track.sec(24, 40, 24, 4.0, 0, 0.60)
     Track.sec(24, 30, 24, -4.8, 1400, -0.90)
     Track.sec(12, 30, 12, 0, -1400, 0)
@@ -334,7 +360,9 @@ function Track.build_course3()
     Track.sec(18, 24, 18, -5.6, 0, -0.90)
     Track.sec(18, 24, 18, 5.6, 0, 0.90)
     Track.sec(18, 24, 18, -5.6, 0, -0.90)
-    Track.straight(60)
+    Track.straight(30)
+    Track.barrel(120, -1)
+    Track.straight(30)
     Track.roll(36, 50, 36, 0.95)
     Track.sec(30, 80, 30, -4.4, 0, -0.66)
     Track.roll(30, 40, 30, -0.9)
@@ -409,6 +437,21 @@ function Track.bank_at(z)
     local a = i % TRK_N
     local b = (i + 1) % TRK_N
     return TRK_BANK[a] + (TRK_BANK[b] - TRK_BANK[a]) * f
+end
+
+-- Barrel-roll angle under z, interpolated the short way round.
+function Track.rollx_at(z)
+    local s = z / SEG_LEN
+    local i = math.floor(s)
+    local f = s - i
+    local a = i % TRK_N
+    local b = (i + 1) % TRK_N
+    local d = TRK_RX[b] - TRK_RX[a]
+    if d > 3.14159265 then d = d - 6.2831853 end
+    if d < -3.14159265 then d = d + 6.2831853 end
+    local r = TRK_RX[a] + d * f
+    if r < 0 then r = r + 6.2831853 end
+    return r
 end
 
 function Track.hill_at(z)

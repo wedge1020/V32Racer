@@ -16,7 +16,7 @@ are packed by a simple shelf packer; every game-side coordinate comes out of
 regions_gen.lua, so adding a sprite is: write a draw function, add it to ITEMS.
 """
 import math, os, zipfile
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEET_W, SHEET_H = 1024, 1024
@@ -54,6 +54,27 @@ def shade(c, f):
 # ----------------------------------------------------------------------------
 # Draw functions: each returns a PIL RGBA image of the item's size
 # ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Anime ("cel") look: flat posterised colour, hard alpha edge, dark ink outline.
+# ----------------------------------------------------------------------------
+INK = (36, 22, 52)
+def toon(im, th=2, poster=5, ink=INK, hard=True):
+    r, g, b, a = im.split()
+    if poster:
+        rgb = ImageOps.posterize(Image.merge("RGB", (r, g, b)), poster)
+        r, g, b = rgb.split()
+    if hard:
+        a = a.point(lambda v: 255 if v > 110 else 0)
+    base = Image.merge("RGBA", (r, g, b, a))
+    big = a.filter(ImageFilter.MaxFilter(2 * th + 1))
+    ol = Image.new("RGBA", im.size, ink + (255,))
+    ol.putalpha(big)
+    return Image.alpha_composite(ol, base)
+
+def anime(fn, th=2, poster=5):
+    return lambda w, h: toon(fn(w, h), th, poster)
+
 def d_solid(w, h):
     return Image.new("RGBA", (w, h), (255, 255, 255, 255))
 
@@ -260,11 +281,13 @@ def d_banner(w, h):          # start / finish gantry: two posts and a chequered 
 
 def d_sun(w, h):
     c = Canvas(w, h)
-    for i in range(8, 0, -1):
-        r = i / 8.0
-        c.ell(w / 2 * (1 - r), h / 2 * (1 - r), w / 2 * (1 + r), h / 2 * (1 + r), (255, 230, 150, int(30 + 25 * (1 - r) * 3)))
-    c.ell(w * 0.28, h * 0.28, w * 0.72, h * 0.72, (255, 248, 210))
-    return c.finish().filter(ImageFilter.GaussianBlur(0.6))
+    for r, col in ((0.50, (255, 214, 190, 90)), (0.40, (255, 190, 170, 130))):
+        c.ell(w / 2 * (1 - r * 2), h / 2 * (1 - r * 2), w / 2 * (1 + r * 2), h / 2 * (1 + r * 2), col)
+    c.ell(w * 0.26, h * 0.26, w * 0.74, h * 0.74, INK + (255,))
+    c.ell(w * 0.285, h * 0.285, w * 0.715, h * 0.715, (255, 120, 110))
+    c.ell(w * 0.33, h * 0.33, w * 0.67, h * 0.67, (255, 176, 120))
+    c.ell(w * 0.39, h * 0.37, w * 0.60, h * 0.58, (255, 236, 170))
+    return c.finish()
 
 def periodic_height(w, harmonics, base, amp, seed):
     import random
@@ -274,13 +297,37 @@ def periodic_height(w, harmonics, base, amp, seed):
     return [base + amp * sum(a * math.sin(2 * math.pi * k * x / w + p) for k, p, a in ph) / tot for x in range(w)]
 
 def d_hills(w, h):
+    """Anime coast backdrop: puffy outlined clouds, a snow-capped peak, pastel ridges."""
     c = Canvas(w, h)
-    for layer, (col, base, amp, harm) in enumerate([((60, 90, 120), h * 0.50, h * 0.30, (3, 5, 8, 13)),
-                                                     ((38, 78, 82), h * 0.68, h * 0.24, (2, 4, 9, 17)),
-                                                     ((28, 66, 58), h * 0.84, h * 0.14, (6, 11, 19))]):
-        ys = periodic_height(w, harm, base, amp, 11 + layer)
-        pts = [(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0]), (w, h), (0, h)]
-        c.poly(pts, col)
+    import random
+    r = random.Random(7)
+    # clouds (back): outlined puffs with a pink belly
+    for cx in range(60, w, 150):
+        cy = h * r.uniform(0.18, 0.48)
+        puffs = []
+        for k in range(5):
+            rx = r.uniform(16, 30)
+            puffs.append((cx + (k - 2) * 15 + r.uniform(-4, 4), cy + abs(k - 2) * 2.5 + r.uniform(-6, 1), rx, rx * 0.62))
+        for (x, y, rx, ry) in puffs:
+            c.ell(x - rx - 2, y - ry - 2, x + rx + 2, y + ry + 2, INK + (255,))
+        c.rect(cx - 62, cy + 6, cx + 62, cy + 14, INK + (255,), 4)
+        for (x, y, rx, ry) in puffs:
+            c.ell(x - rx, y - ry, x + rx, y + ry, (255, 246, 244, 255))
+        c.rect(cx - 60, cy + 8, cx + 60, cy + 12, (255, 200, 214), 3)
+    # the big peak, centred so the strip still wraps
+    px0 = 512
+    peak = [(px0 - 150, h), (px0 - 70, h * 0.50), (px0 - 22, h * 0.20), (px0 + 22, h * 0.20), (px0 + 70, h * 0.50), (px0 + 150, h)]
+    c.poly([(x - 2 * (1 if x < px0 else -1), y) for x, y in peak], INK + (255,))
+    c.poly(peak, (126, 110, 176))
+    c.poly([(px0 - 22, h * 0.20), (px0 + 22, h * 0.20), (px0 + 70, h * 0.50), (px0 + 40, h * 0.40), (px0 + 14, h * 0.50), (px0 - 12, h * 0.38), (px0 - 40, h * 0.48), (px0 - 70, h * 0.50)], (255, 244, 246))
+    c.poly([(px0 + 22, h * 0.20), (px0 + 70, h * 0.50), (px0 + 150, h), (px0 + 40, h)], (96, 82, 146))
+    # ridges (front): pastel greens, ink line on top
+    for layer, (col, base, amp, harm) in enumerate([((120, 170, 170), h * 0.70, h * 0.16, (3, 5, 9)),
+                                                     ((70, 150, 120), h * 0.86, h * 0.10, (4, 8, 15))]):
+        ys = periodic_height(w, harm, base, amp, 21 + layer)
+        top = [(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0])]
+        c.poly([(x, y - 2) for x, y in top] + [(w, h), (0, h)], INK + (255,))
+        c.poly(top + [(w, h), (0, h)], col)
     return c.finish()
 
 def d_mesas(w, h):
@@ -381,7 +428,7 @@ def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)
 # cross-section (rumble | asphalt [+ lane dashes] | rumble), so a band of road
 # is a single GPU draw.  Proportions: 24 px of rumble each side of 400 px of
 # asphalt, i.e. a band 2.24 x the road's half width wide.
-ROAD_ASPHALT = [(78, 70), (82, 74), (84, 74), (88, 78)]     # per theme: even, odd stripes
+ROAD_ASPHALT = [(96, 88), (82, 74), (84, 74), (88, 78)]     # per theme: even, odd stripes
 def d_roadstrip(theme, par):
     def f(w, h):
         im = Image.new("RGBA", (w, h), (0, 0, 0, 255))
@@ -399,6 +446,58 @@ def d_roadstrip(theme, par):
         return im
     return f
 
+
+# ----------------------------------------------------------------------------
+# Anime extras: cherry tree and the emotes drawn over craft.
+# ----------------------------------------------------------------------------
+def d_sakura(w, h):
+    c = Canvas(w, h)
+    c.poly([(w * 0.46, h), (w * 0.47, h * 0.5), (w * 0.53, h * 0.5), (w * 0.56, h)], (110, 70, 62))
+    c.line([(w * 0.5, h * 0.62), (w * 0.28, h * 0.42)], (110, 70, 62), 4)
+    c.line([(w * 0.5, h * 0.58), (w * 0.72, h * 0.38)], (110, 70, 62), 4)
+    for (cx, cy, r, f) in [(0.28, 0.38, 0.24, 0.92), (0.72, 0.36, 0.24, 0.92), (0.50, 0.26, 0.30, 1.0),
+                           (0.36, 0.20, 0.20, 1.06), (0.66, 0.18, 0.18, 1.08), (0.50, 0.44, 0.22, 0.86)]:
+        c.ell(w * (cx - r), h * (cy - r * 0.8), w * (cx + r), h * (cy + r * 0.8), shade((255, 170, 200), f))
+    for (cx, cy) in [(0.34, 0.30), (0.58, 0.20), (0.70, 0.34), (0.46, 0.38), (0.26, 0.42)]:
+        c.ell(w * cx - 3, h * cy - 3, w * cx + 3, h * cy + 3, (255, 236, 244))
+    return c.finish()
+
+def d_emo_excl(w, h):
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.rect(cx - 7, 4, cx + 7, h * 0.56, (255, 70, 70), 6)
+    c.ell(cx - 7, h * 0.70, cx + 7, h * 0.70 + 14, (255, 70, 70))
+    c.rect(cx - 3.5, 8, cx - 1, h * 0.48, (255, 190, 170), 2)
+    for ang in (-0.9, -0.45, 0.45, 0.9):
+        c.line([(cx + math.sin(ang) * 20, h * 0.34 - math.cos(ang) * 6),
+                (cx + math.sin(ang) * 28, h * 0.34 - math.cos(ang) * 12)], (255, 220, 90), 3)
+    return c.finish()
+
+def d_emo_star(w, h):
+    c = Canvas(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    def star(x, y, R, r, col):
+        pts = []
+        for i in range(8):
+            a = i * math.pi / 4 - math.pi / 2
+            rr = R if i % 2 == 0 else r
+            pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
+        c.poly(pts, col)
+    star(cx, cy, 22, 6, (255, 214, 70, 255))
+    star(cx, cy, 13, 4, (255, 255, 230, 255))
+    star(cx + 18, cy - 14, 8, 2.5, (255, 250, 190, 255))
+    star(cx - 17, cy + 15, 7, 2.2, (255, 250, 190, 255))
+    return c.finish()
+
+def d_emo_drop(w, h):
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.poly([(cx, 3), (cx + 6, h * 0.40), (cx - 6, h * 0.40)], (110, 205, 255))
+    c.ell(cx - 12, h * 0.30, cx + 12, h - 4, (110, 205, 255))
+    c.ell(cx - 7, h * 0.52, cx - 2, h * 0.74, (235, 250, 255))
+    c.ell(cx + 2, h * 0.74, cx + 8, h * 0.84, (70, 150, 230))
+    return c.finish()
+
 # ----------------------------------------------------------------------------
 # Item table:  name, w, h, hot_x, hot_y (region-relative), draw function
 # hot_* may be fractions of w/h (floats <= 1.0 with a trailing 'f') -- here we
@@ -411,16 +510,16 @@ ITEMS = [
     ("SHADOW",         96,   20,  48,          10,          d_shadow),
     ("FLAME0",         28,   30,  14,          0,           d_flame(0)),
     ("FLAME1",         28,   30,  14,          0,           d_flame(1)),
-    ("CAR_PLAYER",     CAR_W, CAR_H, 48,       CAR_H - 6,   d_car((226, 40, 52), (255, 220, 60), (36, 56, 96))),
-    ("CAR_RIVAL",      CAR_W, CAR_H, 48,       CAR_H - 6,   d_car((236, 236, 242), (70, 70, 84), (30, 40, 70), (150, 150, 165))),
+    ("CAR_PLAYER",     CAR_W, CAR_H, 48,       CAR_H - 6,   anime(d_car((226, 40, 52), (255, 220, 60), (36, 56, 96)), 2, 5)),
+    ("CAR_RIVAL",      CAR_W, CAR_H, 48,       CAR_H - 6,   anime(d_car((236, 236, 242), (70, 70, 84), (30, 40, 70), (150, 150, 165)), 2, 5)),
     ("SUN",            160,  160, 80,          80,          d_sun),
     ("BANNER",         512,  40,  256,         40,          d_banner),
     # roadside props (hot-spot = bottom centre)
-    ("PINE",           80,   128, 40,          126,         d_pine),
-    ("BUSHTREE",       96,   112, 48,          110,         d_bush_tree),
-    ("PALM",           96,   144, 48,          142,         d_palm),
+    ("PINE",           80,   128, 40,          126,         anime(d_pine, 2, 5)),
+    ("BUSHTREE",       96,   112, 48,          110,         anime(d_bush_tree, 2, 5)),
+    ("PALM",           96,   144, 48,          142,         anime(d_palm, 2, 5)),
     ("CACTUS",         56,   112, 28,          110,         d_cactus),
-    ("ROCK",           96,   64,  48,          62,          d_rock),
+    ("ROCK",           96,   64,  48,          62,          anime(d_rock, 2, 5)),
     ("MESA",           96,   144, 48,          142,         d_mesa),
     ("PYLON",          48,   160, 24,          158,         d_pylon),
     ("TOWER",          96,   192, 48,          190,         d_tower),
@@ -451,6 +550,10 @@ ITEMS = [
     ("ROAD_2_1",      448,  8,   224,         4,           d_roadstrip(2, 1)),
     ("ROAD_3_0",      448,  8,   224,         4,           d_roadstrip(3, 0)),
     ("ROAD_3_1",      448,  8,   224,         4,           d_roadstrip(3, 1)),
+    ("SAKURA",        96,   128, 48,          126,         anime(d_sakura, 2, 5)),
+    ("EMO_EXCL",      44,   56,  22,          56,          lambda w, h: toon(d_emo_excl(w, h), 2, 0)),
+    ("EMO_STAR",      56,   56,  28,          28,          lambda w, h: toon(d_emo_star(w, h), 2, 0)),
+    ("EMO_DROP",      40,   52,  20,          52,          lambda w, h: toon(d_emo_drop(w, h), 2, 0)),
 ]
 
 # Props: (REGION name, world width in road units).  Index in this list + 1 is
@@ -459,7 +562,7 @@ PROPS = [
     ("PINE", 520, 0.0), ("BUSHTREE", 600, 0.0), ("PALM", 560, 0.0),
     ("CACTUS", 340, 0.0), ("ROCK", 560, 0.0), ("MESA", 1500, 0.0),
     ("PYLON", 300, 0.0), ("TOWER", 1100, 0.0), ("LAMP", 260, 0.0),
-    ("CRYSTAL", 520, 0.0), ("FLOATROCK", 800, 0.0),
+    ("CRYSTAL", 520, 0.0), ("FLOATROCK", 800, 0.0), ("SAKURA", 600, 0.0),
     ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
 ]
 
@@ -499,6 +602,9 @@ def main():
               "-- Region sizes in texels (for scale maths).", "REGION_W = {}", "REGION_H = {}"]
     for (name, w, h, hx, hy, fn) in ITEMS:
         lines.append("REGION_W[%d] = %d; REGION_H[%d] = %d" % (ids[name], w, ids[name], h))
+    lines += ["", "-- Top row of each region on the sheet (the backdrop window reads its strip from here).", "REGION_SY = {}"]
+    for (name, w, h, hx, hy, fn) in ITEMS:
+        lines.append("REGION_SY[%d] = %d" % (ids[name], pos[name][1]))
     lines += ["", "-- Called once from Game.init(): defines every region of `tex`.",
               "function Regions.define_all(tex)"]
     for (name, w, h, hx, hy, fn) in ITEMS:
