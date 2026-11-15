@@ -233,3 +233,8 @@ difficulties) and the draw-log preview only.
 ## v0.12.4
 
 - **Barrel-roll lead-in:** the road ahead now visibly corkscrews into a barrel roll before you reach it. Each far edge is rolled by its barrel angle relative to the craft's (continuous, no wrap jumps), and the angle is sampled `RD_TWK` (3) times further down the track than the edge really is, so the twist shows while the road is still big on screen. Before, the twist was damped (0.55 x sin) and only drawn at true distance, i.e. a few pixels near the horizon. Knobs: `RD_TWK` (1 = true distance) and `RD_TWIST` (scale) at the top of `src/road.lua`. New tool: `tools/preview/barrel.lua COURSE SEGMENTS_BEFORE out.txt`.
+
+## v0.12.5
+
+- **Windmills now live on the horizon and turn.** The roadside windmills are gone (barns take their place in the farmyard stretches; the random sequence is unchanged, so the layout is otherwise the same). The skyline strip now shows three windmill towers without sails, and `Road.draw_background` draws a spinning `SAILS` sprite on each hub (`BG_WIND_X/Y` in `src/regions_gen.lua`, made by `tools/gen_sprites.py`), each at its own rate, only when `TH_WINDMILLS == 1` (MOO MEADOWS). +3 draws per frame on that course.
+- **The sprite sheet changed again:** run `make clean` (it removes `assets/*.png`) before `make`, so the fresh `assets/rimrunner_bg.png` and `rimrunner_sprites.png` are unzipped.

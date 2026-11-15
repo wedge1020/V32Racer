@@ -400,3 +400,11 @@ PROP_WINDMILL = 26
 PROP_HAYBALE = 27
 PROP_FENCE = 28
 PROP_SUNFLOWER = 29
+
+-- Horizon windmills on the BG_COUNTRY strip: hub position in strip texels (the sails are spun live).
+BG_WIND_N = 3
+BG_WIND_X = {}
+BG_WIND_Y = {}
+BG_WIND_X[0] = 330.0; BG_WIND_Y[0] = 37.4
+BG_WIND_X[1] = 700.0; BG_WIND_Y[1] = 34.5
+BG_WIND_X[2] = 880.0; BG_WIND_Y[2] = 39.1

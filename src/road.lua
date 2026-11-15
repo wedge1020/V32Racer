@@ -222,6 +222,7 @@ function Road.draw_background()
     -- window runs off the end of the strip the rest comes from its start.
     local by0 = REGION_SY[TH_BACKDROP]
     local off = math.floor(RD_SCROLL) % 1024
+    local off0 = off
     local BGW = 820
     local w1 = BGW
     if off + w1 > 1024 then w1 = 1024 - off end
@@ -251,6 +252,31 @@ function Road.draw_background()
         end
     end
 
+    -- The horizon windmills (painted into the strip without sails): spin their
+    -- sails live, each at its own rate.  Strip texel (x, y) lies at window
+    -- coordinate u = x - off0 - BGW/2 (the strip wraps at 1024), v = sv + y - 96.
+    if TH_WINDMILLS == 1 then
+        local fr = system.frames()
+        ioports.gpu.texture = TEX_MAIN
+        ioports.gpu.region = REGION_SAILS
+        ioports.gpu.scaleX = 0.36
+        ioports.gpu.scaleY = 0.36
+        ioports.gpu.multiply = 0xFFFFFFFF
+        for i = 0, BG_WIND_N - 1 do
+            local d = BG_WIND_X[i] - off0
+            if d < -40 then d = d + 1024 end
+            if d > -40 and d < BGW + 40 then
+                local u = d - BGW * 0.5
+                local v = sv + BG_WIND_Y[i] - 96
+                ioports.gpu.x = HALF_W + u * cosR + v * sinR
+                ioports.gpu.y = RD_PV - u * sinR + v * cosR
+                ioports.gpu.angle = rs * ((fr * (0.016 + i * 0.012) + i * 1.9) % 6.2831853 - RD_ROLL)
+                ioports.gpu.draw("rotozoom")
+            end
+        end
+        ioports.gpu.texture = TEX_B
+    end
+
     if TH_DR_N > 0 then Road.draw_drifters(1) end
 
     ioports.gpu.texture = TEX_MAIN
@@ -267,24 +293,6 @@ function Road.fog(vbot)
     if vbot > top + 2 then
         Road.rrect(0, (top + vbot) * 0.5, 760, vbot - top, TH_FOG_R, TH_FOG_G, TH_FOG_B, RD_FOG_A)
     end
-end
-
--- Spin a windmill's sails.  (x, y) is where the tower's foot was drawn, sc its
--- scale; the hub sits SAILS_HUB sprite-pixels straight up from there (in the
--- world's rolled frame).  Each windmill turns at its own rate, picked from its
--- segment number, so a row of them never turns in step.
-SAILS_HUB = 98.8
-function Road.sails(x, y, sc, sinR, cosR, roll, idx, side)
-    local d = SAILS_HUB * sc
-    local rate = 0.012 + ((idx * 3 + side * 2) % 7) * 0.011
-    ioports.gpu.region = REGION_SAILS
-    ioports.gpu.scaleX = sc
-    ioports.gpu.scaleY = sc
-    ioports.gpu.x = x - d * sinR
-    ioports.gpu.y = y - d * cosR
-    ioports.gpu.angle = ROT_SIGN * (-roll + (system.frames() * rate + idx * 0.7) % 6.2831853)
-    ioports.gpu.draw("rotozoom")
-    ioports.gpu.angle = -ROT_SIGN * roll
 end
 
 -- ----------------------------------------------------------------------------
@@ -590,7 +598,6 @@ function Road.render(pos, px, roll)
                     ioports.gpu.x = px0
                     ioports.gpu.y = by - off * sinR
                     ioports.gpu.draw("rotozoom")
-                    if pl == PROP_WINDMILL then Road.sails(px0, by - off * sinR, sc, sinR, cosR, roll, idx, 1) end
                 end
             end
             if pr > 0 then
@@ -604,7 +611,6 @@ function Road.render(pos, px, roll)
                     ioports.gpu.x = px0
                     ioports.gpu.y = by - off * sinR
                     ioports.gpu.draw("rotozoom")
-                    if pr == PROP_WINDMILL then Road.sails(px0, by - off * sinR, sc, sinR, cosR, roll, idx, 2) end
                 end
             end
             ioports.gpu.region = REGION_SOLID

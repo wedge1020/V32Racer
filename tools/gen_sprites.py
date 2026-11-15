@@ -995,6 +995,8 @@ def d_sun_day(w, h):
     c.ell(cx - w * 0.13, cy - h * 0.17, cx + w * 0.07, cy - h * 0.02, (255, 250, 200))
     return c.finish()
 
+BG_WIND_HUBS = []      # (x, y) of the horizon windmills' hubs on the BG_COUNTRY strip, for the spinning sails
+
 def d_bg_country(w, h):
     """Anime countryside backdrop: pale far mountains, patchwork hills with
     tiny farms, windmills and cows, rolling near meadows with flowers."""
@@ -1017,7 +1019,8 @@ def d_bg_country(w, h):
         for j in range(1, 4):
             c.poly([(xx, mid[xx] + 5 + j * 3.6) for xx in xs] + [(xx, mid[xx] + 6.4 + j * 3.6) for xx in reversed(xs)], shade(col, 0.88))
         x += pw + r.randint(14, 60)
-    for bx, kind in ((150, 0), (330, 2), (520, 0), (700, 2), (880, 0)):             # tiny farms
+    del BG_WIND_HUBS[:]
+    for bx, kind in ((150, 0), (330, 2), (520, 0), (700, 2), (880, 2)):             # tiny farms (kind 2 = windmill)
         by = mid[bx] + 3
         if kind == 0:
             c.rect(bx - 12, by - 15, bx + 12, by + 1, INK + (255,))
@@ -1030,10 +1033,8 @@ def d_bg_country(w, h):
         else:
             c.poly([(bx - 6, by + 1), (bx - 3, by - 24), (bx + 3, by - 24), (bx + 6, by + 1)], INK + (255,))
             c.poly([(bx - 4.5, by), (bx - 2, by - 23), (bx + 2, by - 23), (bx + 4.5, by)], (246, 240, 230))
-            for k in range(4):
-                a = math.radians(30 + k * 90)
-                c.line([(bx, by - 24), (bx + math.cos(a) * 17, by - 24 + math.sin(a) * 17)], INK + (255,), 3.4)
-                c.line([(bx, by - 24), (bx + math.cos(a) * 17, by - 24 + math.sin(a) * 17)], (250, 244, 232), 1.6)
+            c.ell(bx - 2.2, by - 26.2, bx + 2.2, by - 21.8, INK + (255,)); c.ell(bx - 1.4, by - 25.4, bx + 1.4, by - 22.6, (214, 70, 66))
+            BG_WIND_HUBS.append((bx, by - 24))                                       # sails are drawn live (Road.draw_background)
     for k in range(16):                                                              # tiny cows on the hills
         cx_ = r.randint(20, w - 20)
         cy_ = mid[cx_] + r.randint(6, 18)
@@ -1261,6 +1262,10 @@ def main():
                      % (i + 1, allids[name], i + 1, ww / float(it[1]), i + 1, hit, name))
     for i, (name, ww, hit, *alias) in enumerate(PROPS):
         lines.append("PROP_%s = %d" % (alias[0] if alias else name, i + 1))
+    lines += ["", "-- Horizon windmills on the BG_COUNTRY strip: hub position in strip texels (the sails are spun live).",
+              "BG_WIND_N = %d" % len(BG_WIND_HUBS), "BG_WIND_X = {}", "BG_WIND_Y = {}"]
+    for i, (hx_, hy_) in enumerate(BG_WIND_HUBS):
+        lines.append("BG_WIND_X[%d] = %.1f; BG_WIND_Y[%d] = %.1f" % (i, hx_, i, hy_))
     out = os.path.join(ROOT, "src", "regions_gen.lua")
     with open(out, "w") as fh:
         fh.write("\n".join(lines) + "\n")

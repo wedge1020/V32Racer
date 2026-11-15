@@ -68,6 +68,7 @@ TH_SKY2_R = 0; TH_SKY2_G = 0; TH_SKY2_B = 0
 TH_GR1_R = 0; TH_GR1_G = 0; TH_GR1_B = 0
 TH_GR2_R = 0; TH_GR2_G = 0; TH_GR2_B = 0
 TH_FOG_R = 0; TH_FOG_G = 0; TH_FOG_B = 0
+TH_WINDMILLS = 0       -- 1 = spin sails over the backdrop's windmills (MOO MEADOWS)
 TH_ROADSET = 0         -- which baked road strip set (REGION_ROAD_<set>_<parity>)
 TH_RD1 = 0             -- asphalt shade, even stripes
 TH_RD2 = 0             -- asphalt shade, odd stripes
@@ -593,7 +594,7 @@ function Track.meadow_pick(zone)
         return PROP_COW_B
     end
     if k < 0.12 then return PROP_BARN end
-    if k < 0.22 then return PROP_WINDMILL end
+    if k < 0.22 then return PROP_BARN end        -- (windmills live on the horizon, where their sails can be seen turning)
     if k < 0.46 then return PROP_HAYBALE end
     if k < 0.64 then return PROP_FENCE end
     if k < 0.82 then return PROP_SUNFLOWER end
@@ -660,7 +661,7 @@ function Track.build_course6()
     Track.pad(1180, 6, 1); Track.pad(1480, 6, -1)
     Track.decorate_meadow()
     Track.signs()
-    TH_BACKDROP = REGION_BG_COUNTRY; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
+    TH_BACKDROP = REGION_BG_COUNTRY; TH_WINDMILLS = 1; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
     TH_SUN_REG = REGION_SUN_DAY; TH_SUN_U = 170; TH_SUN_V = -60; TH_SUN_S = 0.62
     TH_DR_N = 8; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_BALLOON; TH_DR_SC = 0.85
     TH_DR_VA = 1.0; TH_DR_VB = 0.35; TH_DR_BOB = 2; TH_DR_MUL = rgba(238, 248, 255)
@@ -676,6 +677,7 @@ end
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
 function Track.load(c)
     TRK_COURSE = c
+    TH_WINDMILLS = 0
     Track.reset()
     TRK_COURSE = c
     TRK_S = LEN_SCALE
