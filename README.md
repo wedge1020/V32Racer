@@ -228,7 +228,7 @@ difficulties) and the draw-log preview only.
 
 ## v0.12.3
 
-- **Far end of the road:** the road's far cap (the bit between the last band and the horizon) was one opaque rectangle in the fog colour, which stood out against the asphalt and the scenery. It is now asphalt grey and narrows to the vanishing point in six steps (`Road.render`, "far cap"). +3 draws per frame.
+- **Far end of the road:** the haze is now four thin layers (`RD_FOG_A` 60 each, at 86/68/50/34% of the draw distance, starting 24 px above the horizon), so the far road dissolves into the fog colour gradually. Also fixed a bug: the haze rect was drawn with whatever texture region was selected last (a stretched road slice or sprite), which made it striped and ~4x costlier than intended; it now always uses the solid region. Cost on course 0: 4.50 GPU screens avg, 5.87 worst (v0.12.3: 4.49 / 5.97). If the far end still looks out of place, send a screenshot of the course and spot.
 
 ## v0.12.4
 
@@ -238,3 +238,8 @@ difficulties) and the draw-log preview only.
 
 - **Windmills now live on the horizon and turn.** The roadside windmills are gone (barns take their place in the farmyard stretches; the random sequence is unchanged, so the layout is otherwise the same). The skyline strip now shows three windmill towers without sails, and `Road.draw_background` draws a spinning `SAILS` sprite on each hub (`BG_WIND_X/Y` in `src/regions_gen.lua`, made by `tools/gen_sprites.py`), each at its own rate, only when `TH_WINDMILLS == 1` (MOO MEADOWS). +3 draws per frame on that course.
 - **The sprite sheet changed again:** run `make clean` (it removes `assets/*.png`) before `make`, so the fresh `assets/rimrunner_bg.png` and `rimrunner_sprites.png` are unzipped.
+
+## v0.12.6
+
+- **Barrel rolls, from inside:** the lead-in twist is now faded out for the ~8 segments nearest the camera (full strength from segment 24 out), so the craft always rides on level road and only the road ahead corkscrews. v0.12.4 twisted the road under the craft too, which made the car look wrong mid-roll.
+- **Far end of the road:** the single haze layer is now five thinner layers (`RD_FOG_A` 58 each, at 32/46/60/74/88% of the draw distance), so the far road dissolves into the fog colour gradually instead of ending in a visible shape. +4 draws per frame. If it still looks out of place, send a screenshot of the course and spot.

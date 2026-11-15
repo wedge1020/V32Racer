@@ -45,7 +45,7 @@ RD_TWK     = 3     -- ...and how many times nearer it is pulled (1 = true distan
 RD_COS     = 1
 RD_ROLL    = 0
 RD_SCROLL  = 0         -- backdrop scroll, pixels (Game advances it with the curve)
-RD_FOG_A   = 62        -- alpha of each haze layer
+RD_FOG_A   = 60        -- alpha of each of the four haze layers
 RD_PROP_W = {}
 
 RD_STAR_U = {}
@@ -289,7 +289,11 @@ end
 
 -- One haze layer: from just above the horizon down to screen row `vbot`.
 function Road.fog(vbot)
-    local top = HORIZON_Y - 36
+    -- (this used to draw with whatever region was selected last, i.e. a stretched
+    -- slice of the road texture or a sprite: a striped slab, and ~4x the fill cost)
+    ioports.gpu.region = REGION_SOLID
+    local top = HORIZON_Y - 24
+    if vbot > HORIZON_Y + 34 then vbot = HORIZON_Y + 34 end    -- (a haze slab reaching far down a dip costs a lot of fill)
     if vbot > top + 2 then
         Road.rrect(0, (top + vbot) * 0.5, 760, vbot - top, TH_FOG_R, TH_FOG_G, TH_FOG_B, RD_FOG_A)
     end
@@ -351,8 +355,13 @@ function Road.render(pos, px, roll)
     end
 
     -- Haze layers go in after these segment numbers (far to near).
-    local fog1 = math.floor(DRAW * 0.40)
-    local fog2 = -1
+    -- four thin layers instead of one thick one: the far road dissolves into
+    -- the haze gradually instead of ending in a visible shape
+    local fog1 = math.floor(DRAW * 0.86)
+    local fog2 = math.floor(DRAW * 0.68)
+    local fog3 = math.floor(DRAW * 0.50)
+    local fog4 = math.floor(DRAW * 0.34)
+    local fog5 = -1
     local rxrel = 0
     local rxprev = 0
 
@@ -407,7 +416,12 @@ function Road.render(pos, px, roll)
                 rxrel = rxrel + d
             end
             rxprev = rxs
-            aN = aN - RD_TWIST * rxrel
+            -- no twist under or just ahead of the craft (it sits ~6 segments out):
+            -- fade it in beyond that, so the car always rides on level road
+            local tw = (n - 8) / 16
+            if tw < 0 then tw = 0 end
+            if tw > 1 then tw = 1 end
+            aN = aN - RD_TWIST * tw * tw * (3 - 2 * tw) * rxrel
         end
         local pk = TRK_PROP[idx]
 
@@ -672,7 +686,7 @@ function Road.render(pos, px, roll)
         end
 
         -- Haze layers
-        if n == fog1 or n == fog2 then
+        if n == fog1 or n == fog2 or n == fog3 or n == fog4 then
             -- (interpolated by pct: the bare edge row jumps back a segment every
             -- time the camera crosses a boundary, which made the haze band flicker)
             Road.fog(vN + (pV - vN) * pct)
