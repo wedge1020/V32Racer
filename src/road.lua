@@ -40,6 +40,8 @@ RD_PITCH   = 4         -- band height in pixels
 RD_SIN     = 0
 RD_PV      = 322   -- y of the pivot the world rolls about (CAR_Y, or nearer screen centre in a barrel roll)
 RD_RX      = 0     -- barrel-roll angle of the road under the craft (set by Game)
+RD_TWIST   = 1.0   -- scale of the twist the road ahead shows
+RD_TWK     = 3     -- ...and how many times nearer it is pulled (1 = true distance)
 RD_COS     = 1
 RD_ROLL    = 0
 RD_SCROLL  = 0         -- backdrop scroll, pixels (Game advances it with the curve)
@@ -343,6 +345,8 @@ function Road.render(pos, px, roll)
     -- Haze layers go in after these segment numbers (far to near).
     local fog1 = math.floor(DRAW * 0.40)
     local fog2 = -1
+    local rxrel = 0
+    local rxprev = 0
 
     -- Rivals, sorted far to near by Rivals.prepare().
     local rvi     = 0
@@ -377,9 +381,25 @@ function Road.render(pos, px, roll)
         local wN = s * ROAD_HALF
         local aN = TRK_BANK[idx] - roll
         if TRK_HASRX then
-            -- the far road starts to twist as a barrel roll comes into view
-            local rxs = TRK_RX[idx]
-            if rxs ~= RD_RX then aN = aN - 0.55 * math.sin(rxs - RD_RX) end
+            -- The road ahead visibly corkscrews into a barrel roll: each edge is
+            -- rolled by its barrel angle relative to the craft's.  The relative
+            -- angle is kept continuous (unwrapped) from the far end down, so
+            -- neighbouring edges never jump by a whole turn.
+            -- (sampled RD_TWK times further down the road than the edge really is,
+            -- so the twist shows up while the road is still big on screen)
+            local rxs = TRK_RX[(base + RD_TWK * n) % N]
+            if n == DRAW then
+                rxrel = rxs - RD_RX
+                if rxrel > 3.14159265 then rxrel = rxrel - 6.2831853 end
+                if rxrel < -3.14159265 then rxrel = rxrel + 6.2831853 end
+            else
+                local d = rxs - rxprev
+                if d > 3.14159265 then d = d - 6.2831853 end
+                if d < -3.14159265 then d = d + 6.2831853 end
+                rxrel = rxrel + d
+            end
+            rxprev = rxs
+            aN = aN - RD_TWIST * rxrel
         end
         local pk = TRK_PROP[idx]
 
