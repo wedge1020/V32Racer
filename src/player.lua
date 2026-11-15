@@ -29,6 +29,7 @@ PL_ROLL = 0
 PL_LEAN = 0
 PL_LEAN_IN = 0         -- -1 / 0 / +1: what the shoulder buttons ask for
 PL_CAMROLL = 0
+PL_FLY = 0             -- loudness of a roadside fly-by this frame (Game plays it)
 PL_STAR = 0            -- frames left on the impact-star emote
 PL_ALERT = 0           -- 1 while a faster rival is closing from behind (Rivals sets it)
 PL_RX = 0              -- barrel-roll angle of the road under the craft (camera follows it fully)
@@ -75,6 +76,11 @@ function Player.check_track(z0, z1)
                     PL_BOOST = BOOST_FRAMES
                     PL_EVENT = 2
                 end
+            end
+            -- fly-by sound for anything that whips past at speed
+            if pk % 4096 > 0 and PL_V > 90 then
+                local fl = 0.25 + PL_V / BOOST_SPEED * 0.6
+                if fl > PL_FLY then PL_FLY = fl end
             end
             -- roadside props are solid
             local pp = pk % 4096
@@ -188,17 +194,27 @@ function Player.update(dt, drive)
     elseif PL_LEAN_IN * curve < 0 then
         cf = cf * (1 + LEAN_GRIP)
     end
-    px = px - cf * dt
 
     -- Gravity along the banked surface: toward the low side.  The pull
-    -- saturates at about 31 degrees so a hard bank cannot out-run the steering.
+    -- saturates at about 31 degrees.  It fades out as the craft stops, so a
+    -- parked craft does not slide down a banked road.
     local eb = bank
     if eb > 0.55 then eb = 0.55 end
     if eb < -0.55 then eb = -0.55 end
-    local pull = math.sin(eb) * BANK_PULL * (0.30 + 0.70 * math.min(sp, 1))
+    local stopf = v / 30
+    if stopf > 1 then stopf = 1 end
+    local pull = math.sin(eb) * BANK_PULL * (0.30 + 0.70 * math.min(sp, 1)) * stopf
     -- Leaning rolls the craft against the slope a little.
     pull = pull + math.sin(PL_LEAN) * BANK_PULL * 0.45 * math.min(sp, 1)
-    px = px + pull * dt
+
+    -- The sideways forces together may never out-muscle the steering, or a
+    -- hard bank/curve combination would leave the craft impossible to steer
+    -- across the road.
+    local net = pull - cf
+    local lim = STEER_RATE * (0.25 + 0.60 * math.min(sp, 1))
+    if net > lim then net = lim end
+    if net < -lim then net = -lim end
+    px = px + net * dt
 
     -- Walls along BOTH edges of a steeply banked road (low side: the craft
     -- slides into it; high side: centrifugal force pins it there).

@@ -53,12 +53,14 @@ function Audio.engine_start()
     if AU_ENGINE_ON == 1 then return end
     AU_ENGINE_ON = 1
     music.play(SND_ENGINE, CH_ENGINE, true, 0.0)
+    music.play(SND_RENGINE, CH_RIVAL, true, 0.0)
 end
 
 function Audio.engine_stop()
     if AU_ENGINE_ON == 0 then return end
     AU_ENGINE_ON = 0
     music.stop(CH_ENGINE)
+    music.stop(CH_RIVAL)
 end
 
 -- speed fraction 0..1.3 -> pitch and loudness
@@ -70,11 +72,53 @@ function Audio.engine_update(sp)
 end
 
 function Audio.engine_pause()
-    if AU_ENGINE_ON == 1 then music.pause(CH_ENGINE) end
+    if AU_ENGINE_ON == 1 then music.pause(CH_ENGINE); music.pause(CH_RIVAL) end
 end
 
 function Audio.engine_resume()
-    if AU_ENGINE_ON == 1 then music.resume(CH_ENGINE) end
+    if AU_ENGINE_ON == 1 then music.resume(CH_ENGINE); music.resume(CH_RIVAL) end
+end
+
+-- The engine of the nearest rival, louder as it gets close, with a doppler
+-- shift as it comes up from behind / falls away ahead.
+function Audio.rival_update(pz, pv)
+    if AU_ENGINE_ON == 0 then return end
+    local best = 99999
+    local bi = -1
+    for i = 0, RIVAL_COUNT - 1 do
+        local d = RIV_Z[i] - pz
+        if d < 0 then d = -d end
+        if d < best then best = d; bi = i end
+    end
+    local vol = 0
+    local spd = 1
+    if bi >= 0 and best < 3200 then
+        local k = 1 - best / 3200
+        vol = k * k * 0.34
+        local approach = pv - RIV_V[bi]
+        if RIV_Z[bi] < pz then approach = RIV_V[bi] - pv end
+        local dop = approach / 150
+        if dop > 1 then dop = 1 end
+        if dop < -1 then dop = -1 end
+        spd = (0.60 + RIV_V[bi] / MAX_SPEED * 0.95) * (1 + 0.22 * dop)
+    end
+    ioports.spu.channel = CH_RIVAL
+    ioports.spu.chanspeed = spd
+    ioports.spu.chanvolume = vol * AU_SFX_VOL
+end
+
+-- A roadside prop whips past (rate-limited).
+AU_FLY_LAST = -100
+function Audio.whoosh(loud)
+    local f = system.frames()
+    if f - AU_FLY_LAST < 9 then return end
+    AU_FLY_LAST = f
+    sfx.play(SND_WHOOSH, CH_WHOOSH, loud * AU_SFX_VOL)
+end
+
+-- A craft passes a craft.
+function Audio.pass(loud)
+    sfx.play(SND_PASS, CH_PASS, loud * AU_SFX_VOL)
 end
 
 function Audio.beep(high)

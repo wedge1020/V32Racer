@@ -25,6 +25,7 @@ Track = {}
 TRK_CURVE = {}
 TRK_HILL  = {}
 TRK_BANK  = {}
+TRK_S     = 1          -- section length scale (LEN_SCALE) for the course being built
 TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi, camera follows it fully)
 TRK_PROP  = {}
 TRK_N     = 0          -- segments in the loaded course
@@ -104,6 +105,10 @@ end
 -- segments at full value, `leave` segments easing back out.  `hill` is the
 -- total change in road height over the whole section.
 function Track.sec(enter, hold, leave, curve, hill, bank)
+    enter = math.floor(enter * TRK_S + 0.5)
+    hold  = math.floor(hold  * TRK_S + 0.5)
+    leave = math.floor(leave * TRK_S + 0.5)
+    if enter + hold + leave < 1 then hold = 1 end
     local total = enter + hold + leave
     local y0 = TRK_Y
     local n = TRK_N
@@ -165,6 +170,12 @@ end
 
 -- Boost pad on segments seg .. seg+len-1 in lane (-1 left, 0 centre, 1 right).
 function Track.pad(seg, len, lane)
+    seg = math.floor(seg * TRK_S)
+    len = math.floor(len * TRK_S + 0.5)
+    Track.pad_raw(seg, len, lane)
+end
+
+function Track.pad_raw(seg, len, lane)
     for i = seg, seg + len - 1 do
         TRK_PROP[i] = TRK_PROP[i] % 4096 + (lane + 2) * 4096
     end
@@ -390,6 +401,7 @@ end
 function Track.load(c)
     Track.reset()
     TRK_COURSE = c
+    TRK_S = LEN_SCALE
     if c == 0 then
         Track.build_course0()
     elseif c == 1 then
@@ -400,6 +412,19 @@ function Track.load(c)
         Track.build_course3()
     end
     TRK_LEN = TRK_N * SEG_LEN
+    -- extra boost pads: the longer lap has room for more of them, each on a
+    -- reasonably straight bit of road
+    for k = 0, 3 do
+        local seg = math.floor(TRK_N * (0.10 + k * 0.23))
+        for j = 0, 80 do
+            local m = (seg + j) % TRK_N
+            if TRK_CURVE[m] < 0.4 and TRK_CURVE[m] > -0.4 and TRK_PROP[m] < 4096 then
+                seg = m
+                break
+            end
+        end
+        Track.pad_raw(seg, 8, (k % 3) - 1)
+    end
     Track.smooth_bank(5, 2)
     for i = 0, TRK_N - 1 do
         if TRK_BANK[i] > 0.85 then TRK_BANK[i] = 0.85 end

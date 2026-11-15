@@ -94,7 +94,8 @@ local HIT_X         = 0.30     -- lateral overlap (half-road units)
 -- track 0 is the title / menu music.
 -- ----------------------------------------------------------------------------
 local COURSE_COUNT  = 4
-local MAX_SEGS      = 2800     -- the arrays are sized for the longest course
+local MAX_SEGS      = 5800     -- the arrays are sized for the longest course
+local LEN_SCALE     = 2.0      -- every course section is built this many times longer (lap length)
 
 -- ----------------------------------------------------------------------------
 -- SPU channels.  0 = music, 1 = engine (looped, pitch follows speed); the
@@ -109,6 +110,9 @@ local CH_CRASH      = 4
 local CH_LAP        = 5
 local CH_COUNT      = 6
 local CH_SCRAPE     = 7
+local CH_RIVAL      = 8     -- engine of the nearest rival (looped)
+local CH_WHOOSH     = 9     -- roadside fly-bys
+local CH_PASS       = 10    -- craft passing craft
 
 -- ----------------------------------------------------------------------------
 -- Memory card positions (free data starts at 0; see learnings: the compiler

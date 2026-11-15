@@ -103,3 +103,33 @@ save("sfx_blip", sq(1200, tt) * env(len(tt), 0.002, 0.03), 0.4)
 tt = t(0.18)
 x = np.where(tt < 0.07, sq(800, tt), sq(1200, tt)) * env(len(tt), 0.002, 0.08)
 save("sfx_select", x, 0.45)
+
+# Rival engine: a buzzier, higher loop than the player's (integer cycles in D).
+D = 0.5
+tt = t(D)
+f0 = 100  # 50 cycles in 0.5 s
+x = sum(np.sin(2*np.pi*f0*k*tt) / k for k in range(1, 8)) + 0.4*np.sin(2*np.pi*150*tt)
+x *= 1 + 0.12*np.sin(2*np.pi*10*tt)
+save("sfx_rengine", x, 0.5)
+
+def box(n, k):
+    return np.convolve(n, np.ones(k) / k, mode="same")
+
+# Roadside fly-by: a short airy whoosh, bright to dull (as it passes).
+tt = t(0.32)
+nz = rng.standard_normal(len(tt))
+bright = nz - box(nz, 6)
+dull = box(nz, 60)
+mix = np.linspace(1, 0, len(tt))
+x = (bright * mix * 0.7 + dull * (1 - mix) * 3.0)
+x *= np.sin(np.pi * np.linspace(0, 1, len(tt))) ** 1.6
+save("sfx_whoosh", x, 0.55)
+
+# Craft passing craft: whoosh plus a falling doppler tone.
+tt = t(0.6)
+nz = rng.standard_normal(len(tt))
+body = box(nz, 14) * 4.0
+f = 1100 - 700 * (tt / 0.6)
+tone = np.sin(2*np.pi*np.cumsum(f)/SR) * 0.5 + 0.25 * np.sign(np.sin(2*np.pi*np.cumsum(f*0.5)/SR))
+x = (body + tone) * np.sin(np.pi * np.linspace(0, 1, len(tt))) ** 1.3
+save("sfx_pass", x, 0.6)

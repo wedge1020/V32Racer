@@ -314,6 +314,13 @@ def d_hills(w, h):
         for (x, y, rx, ry) in puffs:
             c.ell(x - rx, y - ry, x + rx, y + ry, (255, 246, 244, 255))
         c.rect(cx - 60, cy + 8, cx + 60, cy + 12, (255, 200, 214), 3)
+    # stratus: long flat streaks, higher up, between the puffs
+    for cx in range(135, w, 150):
+        cy = h * r.uniform(0.06, 0.20)
+        L = r.uniform(46, 74)
+        c.poly([(cx - L, cy + 3), (cx - L * 0.6, cy - 3), (cx + L * 0.5, cy - 3), (cx + L, cy + 2), (cx + L * 0.4, cy + 6), (cx - L * 0.5, cy + 6)], INK + (255,))
+        c.poly([(cx - L + 3, cy + 3), (cx - L * 0.6, cy - 1), (cx + L * 0.5, cy - 1), (cx + L - 3, cy + 2), (cx + L * 0.4, cy + 4), (cx - L * 0.5, cy + 4)], (255, 226, 232, 255))
+        c.rect(cx - L * 0.5, cy + 1, cx + L * 0.2, cy + 2.5, (255, 255, 255, 255), 1)
     # the big peak, centred so the strip still wraps
     px0 = 512
     peak = [(px0 - 150, h), (px0 - 70, h * 0.50), (px0 - 22, h * 0.20), (px0 + 22, h * 0.20), (px0 + 70, h * 0.50), (px0 + 150, h)]

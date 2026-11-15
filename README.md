@@ -139,3 +139,11 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 * **Emotes**: sweat drop over a craft you are catching, impact star on a pass / bump, blinking "!" over you when a faster rival closes from behind.  Logic in `Rivals.update`, drawing in `Road.render` / `Road.draw_player`.
 * `MAX_SEGS` raised to 2800.
 * Preview tools: `tools/preview/barrel.lua`, `tools/preview/emote.lua`.
+
+## v0.8 notes
+
+* Courses are `LEN_SCALE` (2.0, `src/constants.lua`) times longer: every section, pad and the closing straight scale; barrel rolls keep their length.  Four extra boost pads are auto-placed per lap.  `MAX_SEGS` is 5800.
+* Sound: rival engine loop on the nearest craft (louder when close, doppler pitch), roadside fly-by whoosh (rate limited), a passing-craft whoosh.  New files `sfx_rengine / sfx_whoosh / sfx_pass` (tools/gen_sounds.py), channels 8-10.
+* Handling: sideways forces (curve push + bank slide) can no longer exceed the steering (`lim` in `Player.update`); bank slide fades out as the craft stops (the post-finish drift).
+* Barrel roll: the craft is now drawn upright on the road during the roll (its angle included the roll twice before).
+* Second cloud type (flat stratus streaks) in the coast backdrop.

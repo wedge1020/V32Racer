@@ -147,6 +147,7 @@ function Rivals.update(dt, pz, px, racing)
             if pdz ~= 0 and PL_V > 60 and adx < 0.9 and ((pdz > 0 and dz <= 0) or (pdz < 0 and dz >= 0)) and dz > -700 and dz < 700 then
                 RIV_EMO[i] = 2
                 RIV_EMT[i] = 26
+                Audio.pass(0.9 - adx * 0.5)
             end
             RIV_PDZ[i] = dz
             if RIV_EMT[i] > 0 then

@@ -37,6 +37,9 @@
 --#sound SND_FINISH "assets/sfx_finish.wav"
 --#sound SND_BLIP   "assets/sfx_blip.wav"
 --#sound SND_SELECT "assets/sfx_select.wav"
+--#sound SND_RENGINE "assets/sfx_rengine.wav"
+--#sound SND_WHOOSH "assets/sfx_whoosh.wav"
+--#sound SND_PASS   "assets/sfx_pass.wav"
 
 -- ============================================================================
 -- MULTIFILE: PREPROCESSOR --#include's

@@ -238,6 +238,11 @@ function Game.update_race(dt)
     Player.rival_contacts()
     PL_PLACE = Rivals.count_ahead(PL_Z) + 1
     Audio.engine_update(PL_V / MAX_SPEED)
+    Audio.rival_update(PL_Z, PL_V)
+    if PL_FLY > 0 then
+        Audio.whoosh(PL_FLY)
+        PL_FLY = 0
+    end
     Game.scroll(dt)
 
     local ev = PL_EVENT
@@ -358,7 +363,7 @@ function Game.draw_world()
     if PL_BOOST > 0 then boosting = 1 end
     local sp = PL_V / MAX_SPEED
     if sp > 1 then sp = 1 end
-    Road.draw_player(PL_ROLL, PL_BANK + PL_RX, cr, PL_BOB, boosting, sp)
+    Road.draw_player(PL_ROLL + PL_RX, PL_BANK + PL_RX, cr, PL_BOB, boosting, sp)
     if GM_STATE == GS_RACE then Hud.speedlines(sp, boosting) end
 end
 
