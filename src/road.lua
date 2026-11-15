@@ -384,8 +384,20 @@ function Road.render(pos, px, roll)
         local pk = TRK_PROP[idx]
 
         if n == DRAW then
-            -- far cap: a sliver of asphalt up to the horizon
-            Road.rrect(uN, (HORIZON_Y + vN) * 0.5, wN * 2.2 + 2, vN - HORIZON_Y + 2, TH_FOG_R, TH_FOG_G, TH_FOG_B, 255)
+            -- far cap: a sliver of asphalt up to the horizon.  It used to be one
+            -- opaque rectangle in the FOG colour, which stood out against the
+            -- road and the scenery on most courses.  Now it is asphalt grey,
+            -- narrowing to the vanishing point (the haze tints it later).
+            -- (a triangle toward the vanishing point, as six steps; a flat road
+            -- narrows in proportion to its height above the near edge)
+            local hh = vN - HORIZON_Y + 2
+            if hh > 0 then
+                local ch = hh / 6
+                local cg = TH_RD2
+                for k = 0, 5 do
+                    Road.rrect(uN, vN + 1 - (k + 0.5) * ch, (wN * 2.2 + 2) * (1 - (k + 0.5) / 6.5) + 1, ch + 1, cg, cg, cg + 6, 255)
+                end
+            end
             uF = uN; vF = vN; wF = wN; aF = aN
         else
             local hseg = vN - vF

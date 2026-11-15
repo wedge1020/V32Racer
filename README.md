@@ -225,3 +225,7 @@ difficulties) and the draw-log preview only.
 - **Horizon:** the backdrop window is 820 px (was 704) so a hard roll cannot swing its end into view.
 - **Title/haze band:** the haze layer's bottom edge is interpolated between segments; it used to jump back a segment every time the camera crossed a segment boundary, which flickered.
 - **Audio:** whoosh gain 0.55 -> 0.34, new `AU_ENGINE_GAIN` 0.70 (player and rival engines), default music volume 0.55 -> 0.65 (a saved volume on the memory card wins; use the options screen).
+
+## v0.12.3
+
+- **Far end of the road:** the road's far cap (the bit between the last band and the horizon) was one opaque rectangle in the fog colour, which stood out against the asphalt and the scenery. It is now asphalt grey and narrows to the vanishing point in six steps (`Road.render`, "far cap"). +3 draws per frame.
