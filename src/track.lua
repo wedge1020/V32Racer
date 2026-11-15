@@ -29,6 +29,7 @@ TRK_S     = 1          -- section length scale (LEN_SCALE) for the course being 
 TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi, camera follows it fully)
 TRK_PROP  = {}
 TRK_N     = 0          -- segments in the loaded course
+TRK_SERIAL = 0         -- bumped by every Track.load (the HUD minimap rebuilds on change)
 TRK_LEN   = 0          -- TRK_N * SEG_LEN
 TRK_Y     = 0          -- builder: current road height
 TRK_SEED  = 1
@@ -709,6 +710,7 @@ function Track.load(c)
         Track.pad_raw(seg, 8, (k % 3) - 1)
     end
     Track.smooth_bank(5, 2)
+    TRK_SERIAL = TRK_SERIAL + 1
     for i = 0, TRK_N - 1 do
         if TRK_BANK[i] > 0.85 then TRK_BANK[i] = 0.85 end
         if TRK_BANK[i] < -0.85 then TRK_BANK[i] = -0.85 end

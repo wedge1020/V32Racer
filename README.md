@@ -202,3 +202,10 @@ difficulties) and the draw-log preview only.
   (the renderer indexes them as `REGION_ROAD_0_0 + set*2 + parity`).
 - The main file is now `V32Racer.lua` (the Makefile already expected that name).  Texture file names
   (`rimrunner_*.png`) and the codename in a few comments are unchanged.
+
+## v0.12
+
+- **Speed lines no longer run backwards.** The animation phase was `frames * rate`, so any change in speed shifted the whole pattern (easing off looked like reversing). It is now accumulated (`SL_T`).
+- **Road slicing at the edges.** Neighbouring road bands now overlap by the real sideways drift plus the twist between them (`du*tan(tilt)` + half-width * tilt step) instead of a flat cap of 10 px. Measured with `tools/preview/edge2.lua`: worst case fell from ~3,400 stray pixels to ~300. Thin residual gaps may still show on the sharpest banks.
+- **Track minimap** above the BANK gauge: outline integrated from the course curvature (closed and fitted automatically), you in yellow/red, rivals in their own colours. `MM_PTS` in `src/hud.lua` (28) is the draw-count knob.
+- New tools: `tools/preview/edge.lua`, `edge2.lua` (pin the craft to one side of the road and dump frames for gap analysis).

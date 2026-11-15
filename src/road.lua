@@ -408,6 +408,9 @@ function Road.render(pos, px, roll)
                 local du = uF - uN
                 if du < 0 then du = -du end
                 du = du / nb
+                -- angle step between neighbouring bands (the twist), for the overlap below
+                local dab = dw / nb
+                if dab < 0 then dab = -dab end
                 for k = k0, nb - 1 do
                     local t  = (k + 0.5) / nb
                     local ym = vN - (k + 0.5) * pb
@@ -418,21 +421,25 @@ function Road.render(pos, px, roll)
                     local cx = HALF_W + cu * cosR + sv * sinR
                     local cy = RD_PV - cu * sinR + sv * cosR
 
-                    -- screen-space extent of the band, to skip bands that lie
-                    -- wholly off screen (they would still cost fill)
+                    -- Neighbouring bands are shifted sideways by du and differ in
+                    -- tilt by dab, so a tilted band's far end drifts off its
+                    -- neighbour's by du * tan(tilt) + halfwidth * dab.  Make each
+                    -- band that much thicker or the road shows as separate slices
+                    -- (worst when the craft is far to one side: du is large then).
                     local cc = math.cos(ca)
                     local ss = math.sin(ca)
-                    local ex = cw * 1.12 * cc + pb
-                    local ey = cw * 1.12 * ss + pb
+                    local ov = du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc) + cw * 1.12 * dab
+                    if ov > 96 then ov = 96 end
+
+                    -- screen-space extent of the band, to skip bands that lie
+                    -- wholly off screen (they would still cost fill)
+                    local ex = cw * 1.12 * cc + pb + ov
+                    local ey = cw * 1.12 * ss + pb + ov
                     if ex < 0 then ex = -ex end
                     if ey < 0 then ey = -ey end
                     if cy + ey > 0 and cy - ey < SCREEN_H and cx + ex > 0 and cx - ex < SCREEN_W then
                         -- the whole cross-section (rumble, asphalt, lane
                         -- dashes) is ONE draw of a baked strip
-                        -- thicken by the sideways shift between bands times
-                        -- the tilt, so tilted neighbours still overlap
-                        local ov = du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc)
-                        if ov > 10 then ov = 10 end
                         ioports.gpu.scaleY = (pb + 2.0 + ov) / 8
                         ioports.gpu.angle = rs * ca
                         ioports.gpu.x = cx

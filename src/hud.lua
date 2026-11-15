@@ -87,6 +87,141 @@ function Hud.speedbar(x, y, frac)
     end
 end
 
+
+-- ----------------------------------------------------------------------------
+-- Track minimap.  The outline is integrated from TRK_CURVE (heading += curve),
+-- forced to close, fitted into a box and kept as MM_PTS points; it is rebuilt
+-- once per Track.load.  Per frame it costs MM_PTS line draws plus one dot per
+-- craft, so MM_PTS is the knob if the GPU budget gets tight.
+-- ----------------------------------------------------------------------------
+MM_PTS    = 28
+MM_W      = 76            -- drawing box inside the panel
+MM_H      = 54
+MM_SERIAL = -1
+MM_X = {}
+MM_Y = {}
+
+function Hud.minimap_build()
+    local N = TRK_N
+    if N < 8 then return end
+    local sum = 0
+    local sabs = 0
+    for i = 0, N - 1 do
+        local c = TRK_CURVE[i]
+        sum = sum + c
+        sabs = sabs + (c < 0 and -c or c)
+    end
+    local base = sum < 0 and -sum or sum
+    if base < sabs * 0.5 then base = sabs * 0.5 end
+    if base < 0.001 then base = 1 end
+    local K = 6.2831853 / base
+    -- integrate at PTS*4 resolution (every step is N/(PTS*4) segments long)
+    local steps = MM_PTS * 4
+    local h = 0
+    local x = 0
+    local y = 0
+    local RX = {}
+    local RY = {}
+    local per = N / steps
+    for s = 0, steps - 1 do
+        RX[s] = x
+        RY[s] = y
+        local c = 0
+        local i0 = math.floor(s * per)
+        local i1 = math.floor((s + 1) * per) - 1
+        for i = i0, i1 do c = c + TRK_CURVE[i] end
+        h = h + c * K * 0.5
+        x = x + math.cos(h)
+        y = y + math.sin(h)
+        h = h + c * K * 0.5
+    end
+    -- close the loop: spread the end-point error over the whole lap
+    local minx = 1e9
+    local maxx = -1e9
+    local miny = 1e9
+    local maxy = -1e9
+    for s = 0, steps - 1 do
+        RX[s] = RX[s] - x * s / steps
+        RY[s] = RY[s] - y * s / steps
+        if RX[s] < minx then minx = RX[s] end
+        if RX[s] > maxx then maxx = RX[s] end
+        if RY[s] < miny then miny = RY[s] end
+        if RY[s] > maxy then maxy = RY[s] end
+    end
+    local w = maxx - minx
+    local hh = maxy - miny
+    if w < 1 then w = 1 end
+    if hh < 1 then hh = 1 end
+    local sc = MM_W / w
+    if MM_H / hh < sc then sc = MM_H / hh end
+    local ox = -(minx + maxx) * 0.5 * sc
+    local oy = -(miny + maxy) * 0.5 * sc
+    for j = 0, MM_PTS - 1 do
+        MM_X[j] = RX[j * 4] * sc + ox
+        MM_Y[j] = RY[j * 4] * sc + oy
+    end
+    MM_SERIAL = TRK_SERIAL
+end
+
+-- one solid-colour dot / line piece, centred on screen x, y
+function Hud.mm_dot(x, y, size, col)
+    ioports.gpu.multiply = col
+    ioports.gpu.scaleX = size
+    ioports.gpu.scaleY = size
+    ioports.gpu.angle = 0
+    ioports.gpu.x = x
+    ioports.gpu.y = y
+    ioports.gpu.draw("rotozoom")
+end
+
+-- position of lap-distance z (continuous across laps) in screen space
+function Hud.mm_pos(z, cx, cy)
+    local f = (z / (SEG_LEN * TRK_N)) % 1.0 * MM_PTS
+    local j = math.floor(f)
+    local t = f - j
+    local j2 = j + 1
+    if j2 >= MM_PTS then j2 = 0 end
+    MM_PX = cx + MM_X[j] + (MM_X[j2] - MM_X[j]) * t
+    MM_PY = cy + MM_Y[j] + (MM_Y[j2] - MM_Y[j]) * t
+end
+
+function Hud.minimap(cx, cy)
+    if MM_SERIAL ~= TRK_SERIAL then Hud.minimap_build() end
+    if MM_SERIAL ~= TRK_SERIAL then return end
+    Hud.panel(cx - 46, cy - 31, cx + 46, cy + 31)
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = REGION_SOLID
+    -- outline
+    local col = rgba(190, 170, 235, 230)
+    ioports.gpu.multiply = col
+    ioports.gpu.scaleY = 0.18
+    for j = 0, MM_PTS - 1 do
+        local j2 = j + 1
+        if j2 >= MM_PTS then j2 = 0 end
+        local ax = MM_X[j]
+        local ay = MM_Y[j]
+        local dx = MM_X[j2] - ax
+        local dy = MM_Y[j2] - ay
+        local len = math.sqrt(dx * dx + dy * dy)
+        ioports.gpu.scaleX = (len + 1.0) / 8
+        ioports.gpu.angle = ROT_SIGN * math.atan2(dy, dx)
+        ioports.gpu.x = cx + ax + dx * 0.5
+        ioports.gpu.y = cy + ay + dy * 0.5
+        ioports.gpu.draw("rotozoom")
+    end
+    -- start/finish tick
+    Hud.mm_dot(cx + MM_X[0], cy + MM_Y[0], 0.5, rgba(255, 255, 255))
+    -- rivals (their own colours), then the player on top
+    for i = 0, RIVAL_COUNT - 1 do
+        Hud.mm_pos(RIV_Z[i], cx, cy)
+        Hud.mm_dot(MM_PX, MM_PY, 0.4, rgba(RIV_R[i], RIV_G[i], RIV_B[i]))
+    end
+    Hud.mm_pos(PL_Z, cx, cy)
+    Hud.mm_dot(MM_PX, MM_PY, 0.75, rgba(255, 240, 120))
+    Hud.mm_dot(MM_PX, MM_PY, 0.45, rgba(255, 60, 60))
+    ioports.gpu.multiply = 0xFFFFFFFF
+end
+
 -- Attitude gauge: a bar rolled to the craft's roll, a thinner one for the
 -- road's bank.  (Rolled bars are drawn with the sprite sheet's solid block.)
 function Hud.attitude(cx, cy, roll, bank)
@@ -153,6 +288,8 @@ function Hud.draw_race()
     -- bottom right: attitude gauge
     Hud.attitude(SCREEN_W - 56, SCREEN_H - 30, PL_ROLL, PL_BANK)
     print(SCREEN_W - 86, SCREEN_H - 58, "BANK")
+    -- and above it: the track, with you (yellow/red) and the rivals
+    Hud.minimap(SCREEN_W - 56, SCREEN_H - 96)
 
     -- toast
     if HUD_TOAST_T > 0 then
@@ -185,6 +322,7 @@ SL_COS = {}
 SL_SIN = {}
 SL_ANG = {}
 SL_PH  = {}
+SL_T   = 0          -- animation phase 0..1
 
 function Hud.init_speedlines()
     for i = 1, SL_N do
@@ -220,7 +358,11 @@ function Hud.speedlines(sp, boosting)
             thick = 0.46
         end
     end
-    local tt = (system.frames() * rate) % 1.0
+    -- The phase is ACCUMULATED.  (It used to be frames * rate: whenever the speed
+    -- changed, the whole pattern jumped by frames * dRate, so easing off made the
+    -- streaks appear to run backwards.)
+    SL_T = (SL_T + rate) % 1.0
+    local tt = SL_T
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
     ioports.gpu.multiply = col
