@@ -40,6 +40,37 @@ RV_B   = {}
 RV_E   = {}            -- emote kind
 RV_ET  = {}            -- emote timer
 
+-- Difficulty (0 EASY .. 3 CHALLENGING).  EASY is the original behaviour.
+DIFFICULTY = 0
+DIFF_NAME = {}
+DIFF_NAME[0] = "EASY"
+DIFF_NAME[1] = "MEDIUM"
+DIFF_NAME[2] = "HARD"
+DIFF_NAME[3] = "CHALLENGING"
+DF_SKILL  = 0        -- added to every rival's pace
+DF_CORNER = 0.042    -- speed lost per unit of curvature
+DF_BEHIND = 1.12     -- boost when the player is well ahead
+DF_BEHZ   = -4000    -- how far behind a rival must be to get it
+DF_AHEAD  = 0.90     -- lift off when far ahead
+DF_ACCEL  = 0.7      -- acceleration cap
+DF_BLOCK  = 0        -- 0 keep clear of the player, 1 weave, 2 defend the racing line
+DF_DASH   = 0        -- chance-free speed nudge near the player
+
+function Rivals.set_difficulty(d)
+    if d < 0 then d = 0 end
+    if d > 3 then d = 3 end
+    DIFFICULTY = d
+    if d == 0 then
+        DF_SKILL = 0;     DF_CORNER = 0.042; DF_BEHIND = 1.12; DF_BEHZ = -4000; DF_AHEAD = 0.90; DF_ACCEL = 0.7;  DF_BLOCK = 0
+    elseif d == 1 then
+        DF_SKILL = 0.025; DF_CORNER = 0.034; DF_BEHIND = 1.16; DF_BEHZ = -3200; DF_AHEAD = 0.93; DF_ACCEL = 0.85; DF_BLOCK = 0
+    elseif d == 2 then
+        DF_SKILL = 0.05;  DF_CORNER = 0.026; DF_BEHIND = 1.20; DF_BEHZ = -2400; DF_AHEAD = 0.96; DF_ACCEL = 1.0;  DF_BLOCK = 1
+    else
+        DF_SKILL = 0.075; DF_CORNER = 0.018; DF_BEHIND = 1.26; DF_BEHZ = -1800; DF_AHEAD = 0.98; DF_ACCEL = 1.2;  DF_BLOCK = 2
+    end
+end
+
 function Rivals.init()
     for i = 0, RIVAL_COUNT - 1 do
         RIV_Z[i] = 0; RIV_X[i] = 0; RIV_V[i] = 0; RIV_TOP[i] = 0; RIV_LANE[i] = 0
@@ -48,6 +79,7 @@ function Rivals.init()
         RV_N[i] = 0; RV_T[i] = 0; RV_X[i] = 0; RV_R[i] = 255; RV_G[i] = 255; RV_B[i] = 255
     end
     -- Livery (the rival sprite is light grey, so these tint it).
+    Rivals.set_difficulty(DIFFICULTY)
     RIV_R[0] = 90;  RIV_G[0] = 160; RIV_B[0] = 255
     RIV_R[1] = 80;  RIV_G[1] = 220; RIV_B[1] = 120
     RIV_R[2] = 255; RIV_G[2] = 170; RIV_B[2] = 60
@@ -62,7 +94,7 @@ end
 function Rivals.reset(course)
     local sk = course
     if sk > 3 then sk = 3 end
-    local skill = 0.90 + sk * 0.025
+    local skill = 0.90 + sk * 0.025 + DF_SKILL
     for i = 0, RIVAL_COUNT - 1 do
         local row = i // 2
         local col = i % 2
@@ -93,13 +125,13 @@ function Rivals.update(dt, pz, px, racing)
         if racing == 1 then
             local c = Track.curve_at(z + 400)
             if c < 0 then c = -c end
-            local target = RIV_TOP[i] * (1 - 0.042 * c)
+            local target = RIV_TOP[i] * (1 - DF_CORNER * c)
             -- rubber band: back off when far ahead, push when well behind
             local gap = z - pz
             if gap > 14000 then
-                target = target * 0.90
-            elseif gap < -4000 then
-                target = target * 1.12
+                target = target * DF_AHEAD
+            elseif gap < DF_BEHZ then
+                target = target * DF_BEHIND
             end
             -- keep clear of whoever is just ahead in the same lane
             if (i + system.frames()) % 3 == 0 then
@@ -119,13 +151,17 @@ function Rivals.update(dt, pz, px, racing)
                 if dzp > 0 and dzp < 2200 and math.abs(px - RIV_X[i]) < 0.42 then
                     if RIV_X[i] > px then lane = px + 0.75 else lane = px - 0.75 end
                 end
-                if blocked == 0 and math.abs(lane) > 0.8 then lane = lane * 0.6 end
+                -- HARD and up: a rival just ahead of you slides across to block the racing line
+                if DF_BLOCK > 0 and blocked == 0 and dzp < 0 and dzp > -1800 and math.abs(px - RIV_X[i]) < 0.9 then
+                    if DF_BLOCK == 1 then lane = RIV_X[i] + (px - RIV_X[i]) * 0.5 else lane = px end
+                end
+                if blocked == 0 and DF_BLOCK == 0 and math.abs(lane) > 0.8 then lane = lane * 0.6 end
                 if lane > 0.82 then lane = 0.82 end
                 if lane < -0.82 then lane = -0.82 end
                 RIV_LANE[i] = lane
             end
             local dv = target - v
-            if dv > 0.7 then dv = 0.7 end
+            if dv > DF_ACCEL then dv = DF_ACCEL end
             if dv < -2.5 then dv = -2.5 end
             v = v + dv * dt
         else

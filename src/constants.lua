@@ -124,4 +124,5 @@ local MC_MUSIC_VOL  = 1
 local MC_SFX_VOL    = 2
 local MC_ROT_SIGN   = 3
 local MC_QUALITY    = 4
-local MC_BEST_BASE  = 10       -- 10..15: best race time per course, in 1/60 s frames
+local MC_DIFF       = 5
+local MC_BEST_BASE  = 10       -- 10 + difficulty*8 + course: best race time, in 1/60 s frames

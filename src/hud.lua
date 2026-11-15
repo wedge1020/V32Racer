@@ -67,11 +67,14 @@ end
 
 -- A filled rectangle with an alpha backing, for legibility over the road.
 function Hud.panel(x0, y0, x1, y1)
-    rectfill(x0, y0, x1, y1, rgba(0, 0, 0, 120))
+    rectfill(x0, y0, x1, y1, rgba(30, 18, 52, 175))
+    rectfill(x0, y0, x1, y0 + 1, rgba(255, 150, 200, 255))
+    rectfill(x0, y1 - 1, x1, y1, rgba(130, 220, 255, 255))
 end
 
 -- A segmented bar: `frac` 0..1 of `n` blocks lit, colour ramp cyan -> red.
 function Hud.speedbar(x, y, frac)
+    rectfill(x - 2, y - 2, x + 12 * 16 - 1, y + 11, rgba(36, 22, 52, 255))
     local lit = math.floor(frac * 12 + 0.5)
     for i = 0, 11 do
         local x0 = x + i * 16
@@ -87,7 +90,7 @@ end
 -- Attitude gauge: a bar rolled to the craft's roll, a thinner one for the
 -- road's bank.  (Rolled bars are drawn with the sprite sheet's solid block.)
 function Hud.attitude(cx, cy, roll, bank)
-    rectfill(cx - 46, cy - 24, cx + 46, cy + 24, rgba(0, 0, 0, 120))
+    Hud.panel(cx - 46, cy - 24, cx + 46, cy + 24)
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
     ioports.gpu.multiply = rgba(120, 220, 255)

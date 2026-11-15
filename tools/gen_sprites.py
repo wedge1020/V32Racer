@@ -318,23 +318,31 @@ def d_hills(w, h):
     return c.finish()
 
 def d_mesas(w, h):
+    """Anime sunset buttes: lavender far ridge, orange mid buttes, deep-red near rocks;
+    cel-shaded (lit left, shadowed right) with an ink outline."""
     c = Canvas(w, h)
     import random
     r = random.Random(5)
-    for layer, (col, top) in enumerate([((150, 84, 80), 0.35), ((176, 96, 70), 0.50), ((120, 60, 50), 0.70)]):
+    layers = [((206, 140, 176), (170, 106, 150), 0.38), ((246, 150, 112), (196, 98, 88), 0.52), ((176, 74, 70), (128, 50, 60), 0.74)]
+    for layer, (col, sh, top) in enumerate(layers):
         x = 0
-        while x < w:
-            mw = r.randint(60, 150) if layer < 2 else r.randint(30, 80)
-            gap = r.randint(10, 60)
+        while x < w + 120:
+            mw = r.randint(60, 150) if layer < 2 else r.randint(34, 90)
+            gap = r.randint(8, 50)
             ht = h * (1 - top) * r.uniform(0.6, 1.0)
             y0 = h - ht
-            c.poly([(x, h), (x + 8, y0 + 8), (x + 14, y0), (x + mw - 14, y0), (x + mw - 8, y0 + 8), (x + mw, h)], col)
+            for dx in (0, -w):
+                xx = x + dx
+                body = [(xx, h), (xx + 8, y0 + 8), (xx + 14, y0), (xx + mw - 14, y0), (xx + mw - 8, y0 + 8), (xx + mw, h)]
+                cx = xx + mw / 2.0
+                c.poly([(px + (2 if px > cx else -2), py - 2 if py < h - 1 else py) for px, py in body], INK + (255,))
+                c.poly(body, col)
+                c.poly([(xx + mw * 0.62, y0), (xx + mw - 14, y0), (xx + mw - 8, y0 + 8), (xx + mw, h), (xx + mw * 0.7, h)], sh)
+                c.rect(xx + 14, y0 + 2, xx + max(18, mw * 0.45), y0 + 4, shade(col, 1.25))
             x += mw + gap
-        # make seamless: the last block wraps over the left edge
-    c.poly([(0, h), (0, h * 0.5), (20, h * 0.46), (20, h)], (176, 96, 70))
     return c.finish()
 
-def d_city(w, h):
+def d_city_base(w, h):
     import random
     r = random.Random(9)
     c = Canvas(w, h)
@@ -351,7 +359,24 @@ def d_city(w, h):
             x += bw + r.randint(0, 6)
     return c.finish()
 
-def d_space(w, h):
+def d_city(w, h):
+    import random
+    r = random.Random(41)
+    c = Canvas(w, h)
+    mx, my = 820, 34                                     # a huge pink moon behind the towers
+    c.ell(mx - 40, my - 40, mx + 40, my + 40, INK + (255,))
+    c.ell(mx - 37, my - 37, mx + 37, my + 37, (255, 150, 196))
+    c.ell(mx - 26, my - 30, mx + 10, my + 2, (255, 210, 228))
+    x = 0
+    while x < w:                                         # far, hazy towers
+        bw = r.randint(24, 60); ht = h * r.uniform(0.35, 0.8)
+        c.rect(x, h - ht, x + bw, h, (112, 60, 160, 255))
+        c.rect(x, h - ht, x + 3, h, (150, 90, 200, 255))
+        x += bw + r.randint(0, 8)
+    far = c.finish()
+    return Image.alpha_composite(far, d_city_base(w, h))
+
+def d_space_base(w, h):
     import random
     r = random.Random(3)
     c = Canvas(w, h)
@@ -366,6 +391,22 @@ def d_space(w, h):
         c.poly([(cx - 8, h), (cx, h - ht), (cx + 8, h)], (110, 90, 220, 220))
     return c.finish()
 
+def d_space(w, h):
+    import random
+    r = random.Random(19)
+    c = Canvas(w, h)
+    for k, col in enumerate(((60, 230, 170, 70), (80, 190, 255, 60), (170, 120, 255, 55))):      # aurora ribbons
+        ph = r.uniform(0, 6.28)
+        top = [(x, h * (0.18 + 0.12 * k) + 8 * math.sin(x / 90.0 + ph) + 5 * math.sin(x / 37.0 + k)) for x in range(0, w + 8, 8)]
+        bot = [(x, y + 26 + 6 * math.sin(x / 61.0 + ph)) for x, y in reversed(top)]
+        c.poly(top + bot, col)
+    for ix in (170, 520, 860):                           # floating islands far off
+        iy = h * r.uniform(0.38, 0.58); iw = r.uniform(26, 40)
+        c.poly([(ix - iw - 2, iy), (ix + iw + 2, iy), (ix + 2, iy + 22), (ix - 2, iy + 22)], INK + (255,))
+        c.poly([(ix - iw, iy), (ix + iw, iy), (ix, iy + 20)], (86, 70, 150))
+        c.rect(ix - iw, iy - 4, ix + iw, iy + 1, (106, 200, 150), 2)
+    return Image.alpha_composite(c.finish(), d_space_base(w, h))
+
 def d_text(txt, size, fill, stroke=(0, 0, 0), sw=4, pad=10):
     def f(w, h):
         f_ = font(size)
@@ -377,27 +418,85 @@ def d_text(txt, size, fill, stroke=(0, 0, 0), sw=4, pad=10):
         return im
     return f
 
+def d_blimp(w, h):
+    c = Canvas(w, h)
+    cx, cy = w / 2.0, h * 0.42
+    c.poly([(w * 0.12, cy), (w * 0.02, cy - 18), (w * 0.2, cy - 6)], (255, 90, 170))
+    c.poly([(w * 0.12, cy), (w * 0.02, cy + 18), (w * 0.2, cy + 6)], (255, 90, 170))
+    c.ell(w * 0.08, cy - 22, w * 0.96, cy + 22, (96, 70, 200))
+    c.ell(w * 0.12, cy - 18, w * 0.92, cy - 2, (140, 110, 240))
+    c.rect(w * 0.30, cy - 8, w * 0.74, cy + 8, (255, 90, 170), 3)
+    c.rect(w * 0.34, cy - 4, w * 0.70, cy + 4, (255, 236, 120), 2)
+    c.rect(cx - 16, cy + 22, cx + 16, cy + 30, (60, 50, 120), 3)
+    c.line([(cx - 10, cy + 20), (cx - 10, cy + 24)], (60, 50, 120), 2)
+    c.line([(cx + 10, cy + 20), (cx + 10, cy + 24)], (60, 50, 120), 2)
+    return c.finish()
+
+def d_drone(w, h):
+    c = Canvas(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    c.rect(cx - 12, cy - 2, cx + 12, cy + 7, (210, 210, 240), 3)
+    c.ell(cx - 5, cy + 1, cx + 5, cy + 6, (255, 80, 140))
+    for sx in (-1, 1):
+        c.line([(cx + sx * 12, cy), (cx + sx * 20, cy - 6)], (150, 150, 190), 2)
+        c.rect(cx + sx * 20 - 9, cy - 9, cx + sx * 20 + 9, cy - 6, (120, 220, 255), 1)
+    return c.finish()
+
+def d_isle(w, h):
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.poly([(cx - 52, 30), (cx + 52, 30), (cx + 30, 56), (cx + 10, 76), (cx - 12, 62), (cx - 34, 52)], (118, 92, 150))
+    c.poly([(cx + 10, 30), (cx + 52, 30), (cx + 30, 56), (cx + 10, 76)], (86, 66, 120))
+    c.ell(cx - 56, 22, cx + 56, 40, (110, 214, 150))
+    c.ell(cx - 40, 24, cx + 20, 32, (170, 244, 190))
+    c.poly([(cx - 8, 28), (cx, 4), (cx + 8, 28)], (130, 220, 255))
+    c.poly([(cx + 14, 28), (cx + 22, 12), (cx + 28, 28)], (200, 150, 255))
+    return c.finish()
+
+def d_warn(w, h):
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.rect(cx - 3, 40, cx + 3, h, (90, 90, 110))
+    c.poly([(cx, 2), (w - 3, 46), (3, 46)], (255, 214, 60))
+    c.poly([(cx, 10), (w - 11, 41), (11, 41)], (255, 240, 130))
+    pts = []
+    for i in range(26):
+        a = i * 0.34
+        rr = 2 + i * 0.52
+        pts.append((cx + math.cos(a) * rr, 29 + math.sin(a) * rr * 0.8))
+    c.line(pts, (60, 30, 80), 2.5)
+    ex, ey = pts[-1]
+    c.poly([(ex, ey - 5), (ex + 6, ey + 3), (ex - 5, ey + 3)], (60, 30, 80))
+    return c.finish()
+
 def d_logo(w, h):
-    f_ = font(68)
-    txt = "RIMRUNNER"
-    sw = 5
+    f_ = font(78)
+    txt = "V32Racer"
+    sw = 7
     probe = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
     bb = probe.textbbox((0, 0), txt, font=f_, stroke_width=sw)
-    tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1] - 4
+    tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1] - 2
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.text((tx + 4, ty + 5), txt, font=f_, fill=(0, 0, 0, 170), stroke_width=sw, stroke_fill=(0, 0, 0, 170))
-    d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=sw, stroke_fill=(150, 20, 40))
-    # vertical gradient inside the letters: white-hot top, orange bottom
+    for k in range(7):                                   # speed streaks behind the letters
+        yy = 14 + k * 14
+        d.rectangle([4, yy, 80 + (k % 3) * 30, yy + 2], fill=(130, 220, 255, 200))
+        d.rectangle([w - 80 - (k % 3) * 30, yy + 6, w - 4, yy + 8], fill=(255, 150, 200, 200))
+    d.text((tx + 5, ty + 6), txt, font=f_, fill=INK + (255,), stroke_width=sw, stroke_fill=INK + (255,))
+    d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=sw, stroke_fill=INK + (255,))
+    d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=3, stroke_fill=(255, 255, 255))
     mask = Image.new("L", (w, h), 0)
     ImageDraw.Draw(mask).text((tx, ty), txt, font=f_, fill=255)
     grad = Image.new("RGBA", (w, h))
     gp = grad.load()
     for y in range(h):
         t = min(1.0, max(0.0, (y - ty) / float(bb[3] - bb[1])))
-        col = (255, int(250 - 120 * t), int(150 - 110 * t), 255)
+        if t < 0.5: col = (255, int(120 + 110 * t), int(190 - 80 * t), 255)    # pink -> peach
+        else: col = (255, int(230 - 70 * (t - 0.5) * 2), int(120 - 60 * (t - 0.5) * 2), 255)
         for x in range(w): gp[x, y] = col
     im.paste(grad, (0, 0), mask)
+    d = ImageDraw.Draw(im)
+    d.line([(tx + 10, ty + 16), (tx + (bb[2] - bb[0]) - 20, ty + 16)], fill=(255, 255, 255, 190), width=3)
     return im
 
 def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)
@@ -711,17 +810,17 @@ ITEMS = [
     ("PINE",           80,   128, 40,          126,         anime(d_pine, 2, 5)),
     ("BUSHTREE",       96,   112, 48,          110,         anime(d_bush_tree, 2, 5)),
     ("PALM",           96,   144, 48,          142,         anime(d_palm, 2, 5)),
-    ("CACTUS",         56,   112, 28,          110,         d_cactus),
+    ("CACTUS",         56,   112, 28,          110,         anime(d_cactus, 2, 6)),
     ("ROCK",           96,   64,  48,          62,          anime(d_rock, 2, 5)),
-    ("MESA",           96,   144, 48,          142,         d_mesa),
-    ("PYLON",          48,   160, 24,          158,         d_pylon),
-    ("TOWER",          96,   192, 48,          190,         d_tower),
-    ("LAMP",           40,   128, 12,          126,         d_lamp),
-    ("CRYSTAL",        64,   128, 32,          126,         d_crystal),
-    ("FLOATROCK",      96,   96,  48,          60,          d_float_rock),
+    ("MESA",           96,   144, 48,          142,         anime(d_mesa, 2, 6)),
+    ("PYLON",          48,   160, 24,          158,         anime(d_pylon, 2, 6)),
+    ("TOWER",          96,   192, 48,          190,         anime(d_tower, 2, 6)),
+    ("LAMP",           40,   128, 12,          126,         anime(d_lamp, 1, 6)),
+    ("CRYSTAL",        64,   128, 32,          126,         anime(d_crystal, 2, 6)),
+    ("FLOATROCK",      96,   96,  48,          60,          anime(d_float_rock, 2, 6)),
     ("CHEVRON_L",      64,   72,  32,          70,          d_chevron(-1)),
     ("CHEVRON_R",      64,   72,  32,          70,          d_chevron(1)),
-    ("BILLBOARD",      160,  96,  80,          94,          d_billboard),
+    ("BILLBOARD",      160,  96,  80,          94,          anime(d_billboard, 2, 6)),
     # big text
     ("LOGO",           560,  110, 280,         55,          d_logo),
     ("BIG_3",          96,   110, 48,          55,          d_text("3", 96, (255, 90, 70))),
@@ -747,6 +846,7 @@ ITEMS = [
     ("KELP",          48,   128, 24,          126,         anime(d_kelp, 2, 5)),
     ("JELLY",         56,   112, 28,          110,         anime(d_jelly, 2, 5)),
     ("ASTEROID",      96,   72,  48,          60,          anime(d_asteroid, 2, 5)),
+    ("WARN",         56,   88,  28,          86,          anime(d_warn, 2, 6)),
     ("BEACON",        40,   112, 20,          110,         anime(d_beacon, 2, 5)),
     ("EMO_EXCL",      44,   56,  22,          56,          lambda w, h: toon(d_emo_excl(w, h), 2, 0)),
     ("EMO_STAR",      56,   56,  28,          28,          lambda w, h: toon(d_emo_star(w, h), 2, 0)),
@@ -761,10 +861,13 @@ ITEMS2 = [
     ("PLANET",         256,  256, 128,         128,         d_planet),
     ("CLOUD_A",        128,  56,  64,          28,          d_cloud_a),
     ("CLOUD_B",        176,  26,  88,          13,          d_cloud_b),
-    ("FISH",           96,   44,  48,          22,          lambda w, h: toon(d_fish_school(w, h), 1, 5)),
+    ("FISH",           96,   44,  48,          22,          lambda w, h: ImageOps.mirror(toon(d_fish_school(w, h), 1, 5))),
     ("RAY",            128,  48,  64,          24,          anime(d_ray, 2, 5)),
     ("SAT",            64,   40,  32,          20,          anime(d_sat, 1, 5)),
-    ("COMET",          96,   24,  80,          12,          d_comet),
+    ("COMET",          96,   24,  16,          12,          lambda w, h: ImageOps.mirror(d_comet(w, h))),
+    ("BLIMP",          176,  64,  88,          32,          anime(d_blimp, 2, 5)),
+    ("DRONE",          56,   32,  28,          16,          anime(d_drone, 1, 5)),
+    ("ISLE",           144,  80,  72,          40,          anime(d_isle, 2, 5)),
     ("BG_HILLS",       1024, 96,  0,           96,          d_hills),
     ("BG_MESAS",       1024, 96,  0,           96,          d_mesas),
     ("BG_CITY",        1024, 96,  0,           96,          d_city),
@@ -781,7 +884,7 @@ PROPS = [
     ("CACTUS", 340, 0.0), ("ROCK", 560, 0.0), ("MESA", 1500, 0.0),
     ("PYLON", 300, 0.0), ("TOWER", 1100, 0.0), ("LAMP", 260, 0.0),
     ("CRYSTAL", 520, 0.0), ("FLOATROCK", 800, 0.0), ("SAKURA", 600, 0.0),
-    ("CORAL", 520, 0.0), ("KELP", 360, 0.0), ("JELLY", 420, 0.0), ("ASTEROID", 700, 0.0), ("BEACON", 300, 0.0),
+    ("CORAL", 520, 0.0), ("KELP", 360, 0.0), ("JELLY", 420, 0.0), ("ASTEROID", 700, 0.0), ("BEACON", 300, 0.0), ("WARN", 380, 0.0),
     ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
 ]
 

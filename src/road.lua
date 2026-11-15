@@ -124,24 +124,32 @@ function Road.init_drifters()
     end
 end
 
--- Draw the drifting sprites of one layer (0 = back, 1 = front).
+-- Draw the drifting sprites of one layer (0 = back, 1 = front).  Sprites of
+-- type A and type B drift at their own speeds (TH_DR_VA / VB), bob a little
+-- (TH_DR_BOB) and are tinted by TH_DR_MUL.
 function Road.draw_drifters(layer)
     local rs = ROT_SIGN
     local fr = system.frames()
     local hy = HORIZON_Y
-    ioports.gpu.multiply = 0xFFFFFFFF
+    ioports.gpu.multiply = TH_DR_MUL
     ioports.gpu.angle = -rs * RD_ROLL
-    for i = layer, 7, 2 do
-        local x = DR_X[i] - fr * DR_V[i] - RD_SCROLL * DR_P[i]
-        x = x - 1100 * math.floor(x / 1100) - 230
+    local n1 = TH_DR_N - 1
+    if n1 > 7 then n1 = 7 end
+    for i = layer, n1, 2 do
+        local vm
         if i % 3 == 2 then
             ioports.gpu.region = TH_DR_B
+            vm = TH_DR_VB
         else
             ioports.gpu.region = TH_DR_A
+            vm = TH_DR_VA
         end
+        local x = DR_X[i] - fr * DR_V[i] * vm - RD_SCROLL * DR_P[i]
+        x = x - 1100 * math.floor(x / 1100) - 230
         local sc = DR_S[i] * TH_DR_SC
         local cu = x - HALF_W
         local sv = hy - DR_Y[i] - RD_PV
+        if TH_DR_BOB > 0 then sv = sv + TH_DR_BOB * math.sin(fr * 0.045 + i * 1.7) end
         ioports.gpu.scaleX = sc
         ioports.gpu.scaleY = sc
         ioports.gpu.x = HALF_W + cu * RD_COS + sv * RD_SIN
@@ -349,6 +357,11 @@ function Road.render(pos, px, roll)
         local vN = HORIZON_Y - s * (TRK_HILL[idx] - camY)
         local wN = s * ROAD_HALF
         local aN = TRK_BANK[idx] - roll
+        if TRK_HASRX then
+            -- the far road starts to twist as a barrel roll comes into view
+            local rxs = TRK_RX[idx]
+            if rxs ~= RD_RX then aN = aN - 0.55 * math.sin(rxs - RD_RX) end
+        end
         local pk = TRK_PROP[idx]
 
         if n == DRAW then

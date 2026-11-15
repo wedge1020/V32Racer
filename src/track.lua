@@ -45,6 +45,13 @@ TH_DR_N     = 0        -- 0 = no drifting sprites (clouds, fish, satellites ...)
 TH_DR_A     = 0        -- the two drifting-sprite regions
 TH_DR_B     = 0
 TH_DR_SC    = 1.0
+TH_DR_VA    = 1.0      -- speed multiplier of the two drifting-sprite types
+TH_DR_VB    = 1.0
+TH_DR_BOB   = 0        -- vertical bob, pixels
+TH_DR_MUL   = 0xFFFFFFFF
+TRK_HASRX   = false    -- the course has at least one barrel roll
+TRK_NB      = 0        -- number of barrel rolls
+TRK_BARREL  = {}       -- first segment of each
 TH_VOID     = 0        -- 1 = no ground at all (the track floats in space)
 TH_STARS    = 0
 -- Sky gradient (top, mid, horizon), ground (two alternating shades), fog
@@ -157,6 +164,9 @@ end
 function Track.barrel(n, dir)
     local y0 = TRK_Y
     local m = TRK_N
+    TRK_HASRX = true
+    TRK_BARREL[TRK_NB] = m
+    TRK_NB = TRK_NB + 1
     for i = 0, n - 1 do
         TRK_CURVE[m] = 0
         TRK_BANK[m]  = 0
@@ -211,6 +221,23 @@ function Track.decorate(a, b, c, step, density)
     end
 end
 
+-- Lead-in to every barrel roll: a boost pad, then spiral warning signs on both
+-- sides of the road that get closer together as the roll approaches.
+function Track.warn_barrels()
+    for b = 0, TRK_NB - 1 do
+        local m = TRK_BARREL[b]
+        Track.pad_raw(m - 46, 8, 0)
+        local offs = { 84, 66, 50, 36, 24, 14, 6 }
+        for k = 1, 7 do
+            local i = m - offs[k]
+            if i > 4 then
+                local fl = math.floor(TRK_PROP[i] / 4096) * 4096
+                TRK_PROP[i] = fl + PROP_WARN * 64 + PROP_WARN
+            end
+        end
+    end
+end
+
 -- Corner signs: in every hard bend put chevrons on the OUTSIDE of the curve.
 function Track.signs()
     for i = 4, TRK_N - 1, 4 do
@@ -259,7 +286,7 @@ function Track.build_course0()
     Track.decorate(PROP_SAKURA, PROP_PINE, PROP_PALM, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_HILLS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
-    TH_DR_N = 8
+    TH_DR_N = 8; TH_DR_VA = 1.0; TH_DR_VB = 1.7
     TH_SKY0_R = 86;  TH_SKY0_G = 88;  TH_SKY0_B = 196
     TH_SKY1_R = 238; TH_SKY1_G = 120; TH_SKY1_B = 168
     TH_SKY2_R = 255; TH_SKY2_G = 196; TH_SKY2_B = 140
@@ -304,12 +331,15 @@ function Track.build_course1()
     Track.decorate(PROP_CACTUS, PROP_ROCK, PROP_MESA, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_MESAS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
-    TH_SKY0_R = 52;  TH_SKY0_G = 74;  TH_SKY0_B = 150
-    TH_SKY1_R = 220; TH_SKY1_G = 120; TH_SKY1_B = 90
-    TH_SKY2_R = 255; TH_SKY2_G = 190; TH_SKY2_B = 110
-    TH_GR1_R = 196; TH_GR1_G = 112; TH_GR1_B = 70
-    TH_GR2_R = 178; TH_GR2_G = 98;  TH_GR2_B = 60
-    TH_FOG_R = 240; TH_FOG_G = 170; TH_FOG_B = 120
+    TH_DR_N = 8; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_BLIMP; TH_DR_SC = 1.0
+    TH_DR_VA = 1.0; TH_DR_VB = 0.55; TH_DR_MUL = rgba(255, 210, 184)
+    TH_SUN_U = 120; TH_SUN_V = -52; TH_SUN_S = 1.5
+    TH_SKY0_R = 70;  TH_SKY0_G = 60;  TH_SKY0_B = 160
+    TH_SKY1_R = 238; TH_SKY1_G = 104; TH_SKY1_B = 110
+    TH_SKY2_R = 255; TH_SKY2_G = 206; TH_SKY2_B = 120
+    TH_GR1_R = 214; TH_GR1_G = 120; TH_GR1_B = 84
+    TH_GR2_R = 196; TH_GR2_G = 104; TH_GR2_B = 72
+    TH_FOG_R = 255; TH_FOG_G = 176; TH_FOG_B = 130
     TH_ROADSET = 1; TH_RD1 = 82; TH_RD2 = 74
 end
 
@@ -349,12 +379,14 @@ function Track.build_course2()
     Track.decorate(PROP_PYLON, PROP_TOWER, PROP_LAMP, 3, 0.62)
     Track.signs()
     TH_BACKDROP = REGION_BG_CITY; TH_SUN = 0; TH_VOID = 0; TH_STARS = 1
-    TH_SKY0_R = 10;  TH_SKY0_G = 6;   TH_SKY0_B = 38
-    TH_SKY1_R = 60;  TH_SKY1_G = 20;  TH_SKY1_B = 100
-    TH_SKY2_R = 214; TH_SKY2_G = 60;  TH_SKY2_B = 150
-    TH_GR1_R = 26;  TH_GR1_G = 22;  TH_GR1_B = 52
-    TH_GR2_R = 20;  TH_GR2_G = 16;  TH_GR2_B = 44
-    TH_FOG_R = 150; TH_FOG_G = 50;  TH_FOG_B = 130
+    TH_DR_N = 8; TH_DR_A = REGION_DRONE; TH_DR_B = REGION_BLIMP; TH_DR_SC = 0.9
+    TH_DR_VA = 2.6; TH_DR_VB = 0.5; TH_DR_BOB = 3; TH_DR_MUL = rgba(232, 208, 255)
+    TH_SKY0_R = 18;  TH_SKY0_G = 8;   TH_SKY0_B = 64
+    TH_SKY1_R = 96;  TH_SKY1_G = 30;  TH_SKY1_B = 140
+    TH_SKY2_R = 255; TH_SKY2_G = 96;  TH_SKY2_B = 170
+    TH_GR1_R = 36;  TH_GR1_G = 26;  TH_GR1_B = 74
+    TH_GR2_R = 28;  TH_GR2_G = 20;  TH_GR2_B = 62
+    TH_FOG_R = 190; TH_FOG_G = 64;  TH_FOG_B = 150
     TH_ROADSET = 2; TH_RD1 = 84; TH_RD2 = 74
 end
 
@@ -401,9 +433,11 @@ function Track.build_course3()
     Track.decorate(PROP_CRYSTAL, PROP_FLOATROCK, PROP_PYLON, 4, 0.50)
     Track.signs()
     TH_BACKDROP = REGION_BG_SPACE; TH_SUN = 0; TH_VOID = 1; TH_STARS = 1
-    TH_SKY0_R = 4;   TH_SKY0_G = 4;   TH_SKY0_B = 20
-    TH_SKY1_R = 22;  TH_SKY1_G = 12;  TH_SKY1_B = 70
-    TH_SKY2_R = 70;  TH_SKY2_G = 40;  TH_SKY2_B = 150
+    TH_DR_N = 6; TH_DR_A = REGION_ISLE; TH_DR_B = REGION_DRONE; TH_DR_SC = 1.0
+    TH_DR_VA = 0.5; TH_DR_VB = 2.2; TH_DR_BOB = 4; TH_DR_MUL = rgba(224, 232, 255)
+    TH_SKY0_R = 8;   TH_SKY0_G = 10;  TH_SKY0_B = 44
+    TH_SKY1_R = 28;  TH_SKY1_G = 40;  TH_SKY1_B = 118
+    TH_SKY2_R = 84;  TH_SKY2_G = 120; TH_SKY2_B = 200
     TH_GR1_R = 8;   TH_GR1_G = 6;   TH_GR1_B = 28
     TH_GR2_R = 12;  TH_GR2_G = 8;   TH_GR2_B = 36
     TH_FOG_R = 40;  TH_FOG_G = 24;  TH_FOG_B = 100
@@ -430,12 +464,34 @@ function Track.build_course4()
     Track.sec(12, 40, 12, 0, -1200, 0)
     Track.sec(22, 40, 22, 3.8, 0, 0.48)
     Track.straight(40)
+    -- second half: a deep dive, a slalom through the coral, a long climb
+    Track.sec(26, 40, 26, -3.2, -1600, -0.38)
+    Track.sec(12, 50, 12, 0, 1600, 0)
+    Track.sec(18, 18, 18, 4.2, 0, 0.50)
+    Track.sec(18, 18, 18, -4.2, 0, -0.50)
+    Track.sec(18, 18, 18, 4.2, 0, 0.50)
+    Track.sec(18, 18, 18, -4.2, 0, -0.50)
+    Track.straight(40)
+    Track.sec(28, 70, 28, 3.0, 2000, 0.36)
+    Track.sec(12, 50, 12, 0, -2000, 0)
+    Track.sec(24, 50, 24, -4.6, 0, -0.54)
+    Track.sec(22, 30, 22, 3.4, 1200, 0.40)
+    Track.sec(14, 40, 14, 0, -1200, 0)
+    Track.straight(30)
+    Track.sec(22, 36, 22, -3.8, 0, -0.46)
+    Track.sec(26, 60, 26, 4.8, 0, 0.58)
+    Track.sec(20, 24, 20, -3.0, 900, -0.36)
+    Track.sec(12, 40, 12, 0, -900, 0)
+    Track.sec(24, 40, 24, 3.6, 0, 0.44)
+    Track.straight(40)
     Track.close()
     Track.pad(110, 6, 0); Track.pad(380, 6, 1); Track.pad(660, 6, -1); Track.pad(1000, 6, 0)
+    Track.pad(1320, 6, 1); Track.pad(1660, 6, -1); Track.pad(1980, 6, 0)
     Track.decorate(PROP_KELP, PROP_CORAL, PROP_JELLY, 3, 0.60)
     Track.signs()
     TH_BACKDROP = REGION_BG_REEF; TH_SUN = 0; TH_VOID = 0; TH_STARS = 0
     TH_DR_N = 8; TH_DR_A = REGION_FISH; TH_DR_B = REGION_RAY; TH_DR_SC = 1.0
+    TH_DR_VA = 2.4; TH_DR_VB = 0.7; TH_DR_BOB = 5
     TH_SKY0_R = 120; TH_SKY0_G = 226; TH_SKY0_B = 236
     TH_SKY1_R = 48;  TH_SKY1_G = 158; TH_SKY1_B = 214
     TH_SKY2_R = 20;  TH_SKY2_G = 92;  TH_SKY2_B = 164
@@ -466,14 +522,34 @@ function Track.build_course5()
     Track.sec(24, 50, 24, 3.6, 0, 0.44)
     Track.sec(22, 40, 22, -4.0, 1400, -0.48)
     Track.sec(12, 40, 12, 0, -1400, 0)
+    Track.straight(30)
+    -- second half: debris-field slalom, a plunge, then a third barrel roll
+    Track.sec(18, 18, 18, -4.8, 0, -0.58)
+    Track.sec(18, 18, 18, 4.8, 0, 0.58)
+    Track.sec(18, 18, 18, -4.8, 0, -0.58)
+    Track.sec(18, 18, 18, 4.8, 0, 0.58)
+    Track.straight(30)
+    Track.sec(26, 50, 26, 3.6, 2000, 0.44)
+    Track.sec(12, 50, 12, 0, -2000, 0)
+    Track.sec(24, 40, 24, -5.2, 0, -0.62)
+    Track.straight(30)
+    Track.barrel(100, 1)
+    Track.straight(30)
+    Track.sec(26, 60, 26, 4.2, 0, 0.50)
+    Track.sec(22, 30, 22, -3.6, 1500, -0.44)
+    Track.sec(12, 40, 12, 0, -1500, 0)
+    Track.sec(20, 24, 20, 5.0, 0, 0.58)
+    Track.sec(24, 40, 24, -4.0, 0, -0.48)
     Track.straight(40)
     Track.close()
     Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(760, 6, 1); Track.pad(1100, 6, 0)
+    Track.pad(1560, 6, 1); Track.pad(1900, 6, -1)
     Track.decorate(PROP_ASTEROID, PROP_BEACON, PROP_CRYSTAL, 3, 0.50)
     Track.signs()
     TH_BACKDROP = REGION_BG_NEBULA; TH_SUN = 1; TH_VOID = 1; TH_STARS = 1
     TH_SUN_REG = REGION_PLANET; TH_SUN_U = -170; TH_SUN_V = -74; TH_SUN_S = 0.9
     TH_DR_N = 6; TH_DR_A = REGION_SAT; TH_DR_B = REGION_COMET; TH_DR_SC = 1.0
+    TH_DR_VA = 0.6; TH_DR_VB = 4.0
     TH_SKY0_R = 6;   TH_SKY0_G = 4;   TH_SKY0_B = 26
     TH_SKY1_R = 40;  TH_SKY1_G = 16;  TH_SKY1_B = 84
     TH_SKY2_R = 112; TH_SKY2_G = 40;  TH_SKY2_B = 146
@@ -490,6 +566,8 @@ function Track.load(c)
     TRK_S = LEN_SCALE
     TH_SUN_REG = REGION_SUN; TH_SUN_U = 150; TH_SUN_V = -64; TH_SUN_S = 1.1
     TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
+    TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
+    TRK_HASRX = false; TRK_NB = 0
     if c == 0 then
         Track.build_course0()
     elseif c == 1 then
@@ -503,6 +581,7 @@ function Track.load(c)
     else
         Track.build_course5()
     end
+    Track.warn_barrels()
     TRK_LEN = TRK_N * SEG_LEN
     -- extra boost pads: the longer lap has room for more of them, each on a
     -- reasonably straight bit of road

@@ -46,14 +46,23 @@ function Game.save_settings()
     memcard.save(AU_SFX_VOL, MC_SFX_VOL)
     memcard.save(ROT_SIGN, MC_ROT_SIGN)
     memcard.save(RD_QUALITY, MC_QUALITY)
+    memcard.save(DIFFICULTY, MC_DIFF)
     memcard.save(MC_FLAG_VALUE, MC_FLAG)
-    memcard.title("RIMRUNNER")
+    memcard.title("V32Racer")
 end
 
 function Game.save_best(course, frames)
-    memcard.save(frames, MC_BEST_BASE + course)
+    memcard.save(frames, MC_BEST_BASE + DIFFICULTY * 8 + course)
     memcard.save(MC_FLAG_VALUE, MC_FLAG)
-    memcard.title("RIMRUNNER")
+    memcard.title("V32Racer")
+end
+
+function Game.load_bests()
+    for i = 0, COURSE_COUNT - 1 do
+        GM_BEST[i] = 0
+        local b = memcard.load(MC_BEST_BASE + DIFFICULTY * 8 + i)
+        if b ~= nil and b > 0 then GM_BEST[i] = b end
+    end
 end
 
 function Game.load_settings()
@@ -62,16 +71,15 @@ function Game.load_settings()
         Game.save_settings()
         return
     end
+    local d = memcard.load(MC_DIFF)
+    if d ~= nil and d >= 0 and d <= 3 then Rivals.set_difficulty(d) end
     AU_MUSIC_VOL = memcard.load(MC_MUSIC_VOL)
     AU_SFX_VOL = memcard.load(MC_SFX_VOL)
     local rs = memcard.load(MC_ROT_SIGN)
     if rs == 1 or rs == -1 then ROT_SIGN = rs end
     local q = memcard.load(MC_QUALITY)
     if q ~= nil then Road.set_quality(q) end
-    for i = 0, COURSE_COUNT - 1 do
-        local b = memcard.load(MC_BEST_BASE + i)
-        if b ~= nil and b > 0 then GM_BEST[i] = b end
-    end
+    Game.load_bests()
 end
 
 -- ----------------------------------------------------------------------------
@@ -177,8 +185,14 @@ function Game.update()
         local old = GM_SEL
         if btnp(2) then GM_SEL = GM_SEL - 1 end
         if btnp(3) then GM_SEL = GM_SEL + 1 end
-        if btnp(0) then GM_SEL = GM_SEL - 1 end
-        if btnp(1) then GM_SEL = GM_SEL + 1 end
+        local od = DIFFICULTY
+        if btnp(0) then Rivals.set_difficulty(DIFFICULTY - 1) end
+        if btnp(1) then Rivals.set_difficulty(DIFFICULTY + 1) end
+        if DIFFICULTY ~= od then
+            Audio.blip()
+            Game.load_bests()
+            Game.save_settings()
+        end
         if GM_SEL < 0 then GM_SEL = COURSE_COUNT - 1 end
         if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
         if GM_SEL ~= old then
@@ -390,7 +404,7 @@ function Game.draw()
 
     if GM_STATE == GS_TITLE then
         Game.sprite(REGION_LOGO, HALF_W, 92, 1.0)
-        Hud.center(HALF_W, 168, "A HOVER-RACER ON THE RIM OF THE ROAD")
+        Hud.center(HALF_W, 168, "BANK  BOOST  BARREL-ROLL")
         if (GM_TIMER // 30) % 2 == 0 then
             Hud.center(HALF_W, 250, "PRESS START")
         end
@@ -427,31 +441,46 @@ function Game.draw()
 end
 
 function Game.draw_select()
-    rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(0, 0, 0, 120))
-    Hud.center(HALF_W, 18, "SELECT COURSE")
+    rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(24, 12, 40, 150))
+    Hud.panel(0, 0, SCREEN_W - 1, 28)
+    Hud.center(HALF_W, 9, "SELECT COURSE")
     for i = 0, COURSE_COUNT - 1 do
-        local y = 58 + i * 42
+        local y = 40 + i * 40
         if i == GM_SEL then
-            rectfill(110, y - 6, SCREEN_W - 111, y + 34, rgba(255, 200, 60, 200))
-            rectfill(113, y - 3, SCREEN_W - 114, y + 31, rgba(18, 20, 36, 235))
-            print(126, y, ">")
+            rectfill(110, y - 6, SCREEN_W - 111, y + 30, rgba(255, 150, 200, 235))
+            rectfill(113, y - 3, SCREEN_W - 114, y + 27, rgba(40, 24, 70, 240))
+            rectfill(113, y + 25, SCREEN_W - 114, y + 27, rgba(130, 220, 255, 255))
+            print(122, y + 6, ">")
         else
-            rectfill(110, y - 6, SCREEN_W - 111, y + 34, rgba(18, 20, 36, 170))
+            rectfill(110, y - 6, SCREEN_W - 111, y + 30, rgba(30, 18, 52, 190))
         end
         print(150, y, COURSE_NAME[i])
-        print(150, y + 16, COURSE_BLURB[i])
+        print(150, y + 14, COURSE_BLURB[i])
         if GM_BEST[i] > 0 then
             print(450, y, "BEST")
             Hud.time(500, y, GM_BEST[i])
         end
     end
-    Hud.center(HALF_W, SCREEN_H - 30, "UP/DOWN CHOOSE   A START   B BACK")
+    -- difficulty
+    rectfill(110, 286, SCREEN_W - 111, 318, rgba(255, 220, 90, 235))
+    rectfill(113, 289, SCREEN_W - 114, 315, rgba(40, 24, 70, 240))
+    print(130, 296, "<")
+    print(150, 296, "DIFFICULTY")
+    print(300, 296, DIFF_NAME[DIFFICULTY])
+    print(SCREEN_W - 140, 296, ">")
+    for k = 0, 3 do
+        local c = rgba(60, 50, 90)
+        if k <= DIFFICULTY then c = rgba(255, 90 + 40 * (3 - k), 90) end
+        rectfill(440 + k * 22, 294, 440 + k * 22 + 16, 310, c)
+    end
+    Hud.center(HALF_W, SCREEN_H - 24, "UP/DOWN COURSE  LEFT/RIGHT DIFFICULTY  A START")
 end
 
 function Game.draw_results()
     rectfill(150, 90, SCREEN_W - 151, 270, rgba(8, 10, 24, 220))
     rectfill(150, 90, SCREEN_W - 151, 94, rgba(255, 200, 60))
     Hud.center(HALF_W, 106, "RACE COMPLETE")
+    print(SCREEN_W - 220, 106, DIFF_NAME[DIFFICULTY])
     Hud.center(HALF_W, 140, PLACE_TXT[GM_RESULT_PLACE])
     print(190, 176, "TIME")
     Hud.time(300, 176, PL_TIME)

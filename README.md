@@ -1,4 +1,4 @@
-# RIMRUNNER
+# V32Racer (project name: rimrunner)
 
 A 2.5D banking hover-racer for the Vircon32, written in Lua and built with
 `v32lua`.  Think Pole Position / Rad Racer / F-Zero, but the road *rolls*:
@@ -155,3 +155,26 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 * **Drifting sprites** (`Road.draw_drifters`): 8 sprites in two layers (back = higher / smaller / slower, front = lower / bigger / faster) that overlap and parallax with turning.  Per theme: `TH_DR_N`, `TH_DR_A/B`, `TH_DR_SC`.  Coast: two cloud types.  Reef: fish schools and manta rays.  Orbit: satellites and comets.
 * **New courses**: 4 REEF RUSH (underwater: coral, kelp, jellyfish, reef + whale backdrop, light shafts) and 5 ORBIT RUN (deep space: ringed planet, nebula backdrop, asteroids, beacons, two barrel rolls).  Music: `assets/music/track05` and `track06` are PLACEHOLDER copies of tracks 02 / 03 -- replace them with your own.
 * Course select has six rows.  Rival skill is capped at the SKYLOOP level.
+
+## v0.10
+
+- Title is now **V32Racer** (logo, memory-card title, header). Project/file names are unchanged.
+- **Difficulty**: EASY / MEDIUM / HARD / CHALLENGING, chosen with LEFT/RIGHT on the course
+  select screen and saved to the memory card (slot 5). EASY is the previous rival behaviour.
+  Higher levels raise rival pace, make them lose less speed in corners, catch up harder and
+  lift off less when far ahead, accelerate faster, and from HARD up slide across to block
+  your racing line. Best times are kept per difficulty (slots 10 + difficulty*8 + course;
+  the old saved times become the EASY ones).
+- **Barrel-roll lead-in**: a boost pad, then spiral warning signs on both sides that bunch
+  up toward the roll, and the far road starts to twist as the roll comes into view
+  (`TRK_HASRX`, `Track.warn_barrels`).
+- REEF RUSH and ORBIT RUN lengthened (ORBIT RUN gains a third barrel roll).
+- Drifting sprites: fish and comets now face the way they travel; per-type speeds
+  (`TH_DR_VA/VB`), bobbing (`TH_DR_BOB`) and a per-theme tint (`TH_DR_MUL`).
+- Anime pass on RED MESA RUN (cel-shaded buttes, blimps), NEON SPIRE (big moon, drones),
+  SKYLOOP (aurora ribbons, floating islands); remaining props outlined; new HUD panels
+  with accent lines; new select-screen layout.
+- Tools: `tools/preview/lead.lua` dumps frames just before a barrel roll.
+
+Nothing here has been run on a real emulator yet: smoke test (all six courses, all
+difficulties) and the draw-log preview only.
