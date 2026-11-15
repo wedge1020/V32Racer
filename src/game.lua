@@ -79,7 +79,7 @@ end
 -- ----------------------------------------------------------------------------
 function Game.init()
     ioports.gpu.blending("alpha")
-    Regions.define_all(TEX_MAIN)
+    Regions.define_all(TEX_MAIN, TEX_B)
     Hud.init()
     Track.init()
     Road.init()
@@ -357,13 +357,12 @@ function Game.draw_world()
     if cr > 0.36 then cr = 0.36 end
     if cr < -0.36 then cr = -0.36 end
     RD_RX = PL_RX
-    cr = cr + PL_RX
     Road.render(pos, PL_X, cr)
     local boosting = 0
     if PL_BOOST > 0 then boosting = 1 end
     local sp = PL_V / MAX_SPEED
     if sp > 1 then sp = 1 end
-    Road.draw_player(PL_ROLL + PL_RX, PL_BANK + PL_RX, cr, PL_BOB, boosting, sp)
+    Road.draw_player(PL_ROLL, PL_BANK, cr, PL_BOB, boosting, sp)
     if GM_STATE == GS_RACE then Hud.speedlines(sp, boosting) end
 end
 
@@ -429,18 +428,18 @@ end
 
 function Game.draw_select()
     rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(0, 0, 0, 120))
-    Hud.center(HALF_W, 24, "SELECT COURSE")
+    Hud.center(HALF_W, 18, "SELECT COURSE")
     for i = 0, COURSE_COUNT - 1 do
-        local y = 70 + i * 52
+        local y = 58 + i * 42
         if i == GM_SEL then
-            rectfill(110, y - 8, SCREEN_W - 111, y + 38, rgba(255, 200, 60, 200))
-            rectfill(113, y - 5, SCREEN_W - 114, y + 35, rgba(18, 20, 36, 235))
+            rectfill(110, y - 6, SCREEN_W - 111, y + 34, rgba(255, 200, 60, 200))
+            rectfill(113, y - 3, SCREEN_W - 114, y + 31, rgba(18, 20, 36, 235))
             print(126, y, ">")
         else
-            rectfill(110, y - 8, SCREEN_W - 111, y + 38, rgba(18, 20, 36, 170))
+            rectfill(110, y - 6, SCREEN_W - 111, y + 34, rgba(18, 20, 36, 170))
         end
         print(150, y, COURSE_NAME[i])
-        print(150, y + 20, COURSE_BLURB[i])
+        print(150, y + 16, COURSE_BLURB[i])
         if GM_BEST[i] > 0 then
             print(450, y, "BEST")
             Hud.time(500, y, GM_BEST[i])

@@ -5,6 +5,8 @@ import sys, math
 from PIL import Image
 log, sheet, out = sys.argv[1:4]
 tex = Image.open(sheet).convert("RGBA")
+_sheet2 = sheet.replace("rimrunner_sprites", "rimrunner_bg")
+tex2 = Image.open(_sheet2).convert("RGBA")
 W, H = 640, 360
 img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
 reg = {}
@@ -35,7 +37,7 @@ for l in lines:
         else:
             if r not in reg: continue
             mnx, mny, mxx, mxy, hx, hy = reg[r]
-        cut = tex.crop((mnx, mny, mxx + 1, mxy + 1))
+        cut = (tex2 if (r >= 100 or r == 60) else tex).crop((mnx, mny, mxx + 1, mxy + 1))
         w, h = cut.size
         nw, nh = max(1, int(round(w * abs(sx)))), max(1, int(round(h * abs(sy))))
         if nw > 4000 or nh > 4000: continue

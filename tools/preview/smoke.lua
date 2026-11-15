@@ -44,7 +44,7 @@ step(120)                       -- title attract
 step(1, 4)                      -- start -> select
 step(5)
 step(1, 3); step(1, 2)          -- move selection
-for c=0,3 do
+for c=0,5 do
   step(1, 5)                    -- A: start race c  (selection index = c after moves)
   step(60*3+10, nil, {[5]=true})   -- countdown
   step(60*60, nil, {[5]=true, [1]=(c%2==0), [0]=(c%2==1), [9]=(c==2), [10]=(c==3)})
@@ -55,7 +55,7 @@ step(1,4); step(1,2); step(1,5); step(1,5)
 io.write("OK frames=", frame, " draws=", draws, "\n")
 
 -- Autopilot: steer toward the lane centre, full throttle, expect finish.
-for c=0,3 do
+for c=0,5 do
   GM_SEL=c; Game.enter_select(); step(1,5); step(60*3+10,nil,{[5]=true})
   local f0=frame
   while GM_STATE ~= 4 and frame-f0 < 60*60*8 do

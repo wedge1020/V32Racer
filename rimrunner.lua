@@ -15,6 +15,8 @@
 
 -- One texture: every sprite, backdrop and bit of big text (see tools/gen_sprites.py).
 --#texture TEX_MAIN "assets/rimrunner_sprites.png"
+-- A second one for the backdrops, sun / planet and drifting sprites.
+--#texture TEX_B "assets/rimrunner_bg.png"
 
 -- Music.  MUSIC0 is the title / menu track, MUSIC1..4 are courses 1..4.  The
 -- Makefile builds each from assets/music/trackNN.* (m4a, mp3, ogg, flac or
@@ -40,6 +42,9 @@
 --#sound SND_RENGINE "assets/sfx_rengine.wav"
 --#sound SND_WHOOSH "assets/sfx_whoosh.wav"
 --#sound SND_PASS   "assets/sfx_pass.wav"
+-- Courses 5 and 6 (REEF RUSH, ORBIT RUN).
+--#sound MUSIC5 "assets/music/track05.wav"
+--#sound MUSIC6 "assets/music/track06.wav"
 
 -- ============================================================================
 -- MULTIFILE: PREPROCESSOR --#include's

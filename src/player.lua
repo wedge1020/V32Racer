@@ -141,8 +141,6 @@ function Player.update(dt, drive)
         gas = 0                     -- finished: coast to a halt
         brake = 1
     end
-    -- upside down the screen is turned about, so left/right swap
-    if math.cos(PL_RX) < 0 then steer = -steer end
     PL_STEER = steer
 
     -- ---- speed ----

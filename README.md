@@ -147,3 +147,11 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 * Handling: sideways forces (curve push + bank slide) can no longer exceed the steering (`lim` in `Player.update`); bank slide fades out as the craft stops (the post-finish drift).
 * Barrel roll: the craft is now drawn upright on the road during the roll (its angle included the roll twice before).
 * Second cloud type (flat stratus streaks) in the coast backdrop.
+
+## v0.9 notes
+
+* **Barrel roll reworked**: the road and craft stay where they are; only the sky, stars, sun/planet, backdrop and drifting sprites spin (about a pivot near screen centre, `RD_RX`).  Steering is no longer swapped.  The craft's shadow is drawn twice (tighter second pass).
+* **Second texture** `assets/rimrunner_bg.png` (TEX_B): all backdrops, sun / planet and the drifting sprites; region ids 100+.  `REGION_BGWIN` (60) is used on it.  The main sheet has room again for props and road strips.
+* **Drifting sprites** (`Road.draw_drifters`): 8 sprites in two layers (back = higher / smaller / slower, front = lower / bigger / faster) that overlap and parallax with turning.  Per theme: `TH_DR_N`, `TH_DR_A/B`, `TH_DR_SC`.  Coast: two cloud types.  Reef: fish schools and manta rays.  Orbit: satellites and comets.
+* **New courses**: 4 REEF RUSH (underwater: coral, kelp, jellyfish, reef + whale backdrop, light shafts) and 5 ORBIT RUN (deep space: ringed planet, nebula backdrop, asteroids, beacons, two barrel rolls).  Music: `assets/music/track05` and `track06` are PLACEHOLDER copies of tracks 02 / 03 -- replace them with your own.
+* Course select has six rows.  Rival skill is capped at the SKYLOOP level.

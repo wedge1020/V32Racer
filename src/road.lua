@@ -58,7 +58,8 @@ function Road.init()
         s = (s * 75 + 74) % 65537
         RD_STAR_V[i] = (s / 65537) * 330 - 190
     end
-    for i = 1, 14 do RD_PROP_W[i] = REGION_W[PROP_REGION[i]] end
+    for i = 1, PROP_COUNT do RD_PROP_W[i] = REGION_W[PROP_REGION[i]] end
+    Road.init_drifters()
     Road.set_quality(0)
 end
 
@@ -91,13 +92,75 @@ function Road.rrect(cu, cv, w, h, r, g, b, a)
 end
 
 -- Sky, sun, stars, backdrop, ground.  Everything is rolled with the camera.
+-- During a barrel roll the sky turns about a pivot near the screen centre
+-- (RD_RX) while the road itself stays put under the craft.
 -- GPU budget notes: every draw is charged its whole scaled region size (capped
 -- at one screen) whether or not it lands on screen, so the sky is sized to
 -- what the rolled screen can actually show, and the backdrop strip is drawn
 -- through a scratch region that is just a screen-wide window of the 1024 px
--- strip.
+-- strip.  The backdrops, sun and drifting sprites live on the second texture.
+DR_X = {}
+DR_Y = {}
+DR_S = {}
+DR_V = {}
+DR_P = {}
+
+function Road.init_drifters()
+    for i = 0, 7 do
+        DR_X[i] = (i * 173) % 1100
+        if i % 2 == 0 then
+            -- back layer: higher, smaller, slower
+            DR_Y[i] = 62 + (i * 29) % 50
+            DR_S[i] = 0.75 + (i % 3) * 0.12
+            DR_V[i] = 0.05 + (i % 3) * 0.015
+            DR_P[i] = 0.25
+        else
+            -- front layer: lower, bigger, faster
+            DR_Y[i] = 22 + (i * 31) % 40
+            DR_S[i] = 1.05 + (i % 3) * 0.18
+            DR_V[i] = 0.11 + (i % 3) * 0.03
+            DR_P[i] = 0.60
+        end
+    end
+end
+
+-- Draw the drifting sprites of one layer (0 = back, 1 = front).
+function Road.draw_drifters(layer)
+    local rs = ROT_SIGN
+    local fr = system.frames()
+    local hy = HORIZON_Y
+    ioports.gpu.multiply = 0xFFFFFFFF
+    ioports.gpu.angle = -rs * RD_ROLL
+    for i = layer, 7, 2 do
+        local x = DR_X[i] - fr * DR_V[i] - RD_SCROLL * DR_P[i]
+        x = x - 1100 * math.floor(x / 1100) - 230
+        if i % 3 == 2 then
+            ioports.gpu.region = TH_DR_B
+        else
+            ioports.gpu.region = TH_DR_A
+        end
+        local sc = DR_S[i] * TH_DR_SC
+        local cu = x - HALF_W
+        local sv = hy - DR_Y[i] - RD_PV
+        ioports.gpu.scaleX = sc
+        ioports.gpu.scaleY = sc
+        ioports.gpu.x = HALF_W + cu * RD_COS + sv * RD_SIN
+        ioports.gpu.y = RD_PV - cu * RD_SIN + sv * RD_COS
+        ioports.gpu.draw("rotozoom")
+    end
+end
+
 function Road.draw_background()
     local rs   = ROT_SIGN
+    -- the sky's own roll and pivot (the road keeps RD_ROLL / CAR_Y)
+    local oR = RD_ROLL
+    local oS = RD_SIN
+    local oC = RD_COS
+    local oP = RD_PV
+    RD_ROLL = oR + RD_RX
+    RD_SIN  = math.sin(RD_ROLL)
+    RD_COS  = math.cos(RD_ROLL)
+    RD_PV   = CAR_Y + (180 - CAR_Y) * (1 - math.cos(RD_RX)) * 0.5
     local sinR = RD_SIN
     local cosR = RD_COS
     local asin = sinR
@@ -128,19 +191,22 @@ function Road.draw_background()
         end
     end
 
+    -- second texture: sun / planet, back drifters, backdrop, front drifters
+    ioports.gpu.texture = TEX_B
     local sv
     if TH_SUN == 1 then
-        local su = 150
-        sv = hy - 64 - RD_PV
-        ioports.gpu.region = REGION_SUN
-        ioports.gpu.scaleX = 1.1
-        ioports.gpu.scaleY = 1.1
+        sv = hy + TH_SUN_V - RD_PV
+        ioports.gpu.region = TH_SUN_REG
+        ioports.gpu.scaleX = TH_SUN_S
+        ioports.gpu.scaleY = TH_SUN_S
         ioports.gpu.angle = -rs * RD_ROLL
-        ioports.gpu.x = HALF_W + su * cosR + sv * sinR
-        ioports.gpu.y = RD_PV - su * sinR + sv * cosR
+        ioports.gpu.x = HALF_W + TH_SUN_U * cosR + sv * sinR
+        ioports.gpu.y = RD_PV - TH_SUN_U * sinR + sv * cosR
         ioports.gpu.multiply = 0xFFFFFFFF
         ioports.gpu.draw("rotozoom")
     end
+
+    if TH_DR_N > 0 then Road.draw_drifters(0) end
 
     -- Backdrop: a 704 px window of the 1024 px strip, scrolled; when the
     -- window runs off the end of the strip the rest comes from its start.
@@ -173,7 +239,15 @@ function Road.draw_background()
             ioports.gpu.draw("rotozoom")
         end
     end
+
+    if TH_DR_N > 0 then Road.draw_drifters(1) end
+
+    ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
+    RD_ROLL = oR
+    RD_SIN  = oS
+    RD_COS  = oC
+    RD_PV   = oP
 end
 
 -- One haze layer: from just above the horizon down to screen row `vbot`.
@@ -202,7 +276,7 @@ function Road.render(pos, px, roll)
     if asinR < 0 then asinR = -asinR end
     local rs     = ROT_SIGN
     RD_ROLL = roll
-    RD_PV   = CAR_Y + (180 - CAR_Y) * (1 - math.cos(RD_RX)) * 0.5
+    RD_PV   = CAR_Y
     RD_SIN  = sinR
     RD_COS  = cosR
 
@@ -274,12 +348,7 @@ function Road.render(pos, px, roll)
         local uN = (x - camX) * s
         local vN = HORIZON_Y - s * (TRK_HILL[idx] - camY)
         local wN = s * ROAD_HALF
-        -- barrel roll: the road ahead follows the craft's own roll angle,
-        -- only partly twisting away from it (a full twist fans out)
-        local rxd = TRK_RX[idx] - RD_RX
-        if rxd > 3.14159265 then rxd = rxd - 6.2831853 end
-        if rxd < -3.14159265 then rxd = rxd + 6.2831853 end
-        local aN = TRK_BANK[idx] + RD_RX + rxd * 0.30 - roll
+        local aN = TRK_BANK[idx] - roll
         local pk = TRK_PROP[idx]
 
         if n == DRAW then
@@ -551,7 +620,12 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     ioports.gpu.scaleY = sc * 1.1
     ioports.gpu.angle = rs * (bank - roll)
     ioports.gpu.x = ax
-    ioports.gpu.y = ay + 3
+    ioports.gpu.y = ay + 4
+    ioports.gpu.draw("rotozoom")
+    -- a second, tighter pass darkens the middle so the craft reads as
+    -- hovering over the road (most useful mid barrel roll)
+    ioports.gpu.scaleX = sc * 0.75
+    ioports.gpu.scaleY = sc * 0.75
     ioports.gpu.draw("rotozoom")
 
     local ang = car_ang - roll

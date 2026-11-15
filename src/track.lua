@@ -36,7 +36,15 @@ TRK_COURSE = 0
 
 -- Per-course scenery theme (set by Track.load)
 TH_BACKDROP = 0        -- REGION_BG_*
-TH_SUN      = 1        -- 1 = draw the sun disc
+TH_SUN      = 1        -- 1 = draw the sun / planet sprite (TH_SUN_*)
+TH_SUN_REG  = 0        -- its region (second texture)
+TH_SUN_U    = 150      -- horizontal offset from screen centre
+TH_SUN_V    = -64      -- vertical offset from the horizon
+TH_SUN_S    = 1.1      -- scale
+TH_DR_N     = 0        -- 0 = no drifting sprites (clouds, fish, satellites ...), else drawn
+TH_DR_A     = 0        -- the two drifting-sprite regions
+TH_DR_B     = 0
+TH_DR_SC    = 1.0
 TH_VOID     = 0        -- 1 = no ground at all (the track floats in space)
 TH_STARS    = 0
 -- Sky gradient (top, mid, horizon), ground (two alternating shades), fog
@@ -55,11 +63,15 @@ COURSE_NAME[0] = "SUNSET COAST"
 COURSE_NAME[1] = "RED MESA RUN"
 COURSE_NAME[2] = "NEON SPIRE"
 COURSE_NAME[3] = "SKYLOOP"
+COURSE_NAME[4] = "REEF RUSH"
+COURSE_NAME[5] = "ORBIT RUN"
 COURSE_BLURB = {}
 COURSE_BLURB[0] = "EASY  - gentle banked curves"
 COURSE_BLURB[1] = "MEDIUM - hills and long banks"
 COURSE_BLURB[2] = "HARD  - steep banks, tight turns"
 COURSE_BLURB[3] = "EXPERT - the road rolls, even on the straights"
+COURSE_BLURB[4] = "MEDIUM - underwater swells and sweeping bends"
+COURSE_BLURB[5] = "HARD  - deep space, barrel rolls"
 
 PROP_OFF = {}          -- lateral distance (half-road units) a prop of each kind stands at
 
@@ -247,6 +259,7 @@ function Track.build_course0()
     Track.decorate(PROP_SAKURA, PROP_PINE, PROP_PALM, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_HILLS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
+    TH_DR_N = 8
     TH_SKY0_R = 86;  TH_SKY0_G = 88;  TH_SKY0_B = 196
     TH_SKY1_R = 238; TH_SKY1_G = 120; TH_SKY1_B = 168
     TH_SKY2_R = 255; TH_SKY2_G = 196; TH_SKY2_B = 140
@@ -397,19 +410,98 @@ function Track.build_course3()
     TH_ROADSET = 3; TH_RD1 = 88; TH_RD2 = 78
 end
 
+function Track.build_course4()
+    -- REEF RUSH: underwater.  Long swells, wide sweeping bends and one esses pair.
+    Track.straight(30)
+    Track.sec(24, 40, 24, 2.6, 1400, 0.30)
+    Track.sec(16, 30, 16, 0, -1400, 0)
+    Track.sec(24, 40, 24, -3.4, 900, -0.40)
+    Track.sec(12, 30, 12, 0, -900, 0)
+    Track.sec(20, 30, 20, 4.0, 0, 0.46)
+    Track.sec(20, 20, 20, -4.0, 0, -0.46)
+    Track.straight(40)
+    Track.sec(28, 50, 28, -2.8, 1800, -0.34)
+    Track.sec(14, 40, 14, 0, -1800, 0)
+    Track.sec(22, 40, 22, 3.6, 0, 0.44)
+    Track.sec(18, 24, 18, -4.4, 0, -0.52)
+    Track.sec(18, 24, 18, 4.4, 0, 0.52)
+    Track.straight(50)
+    Track.sec(24, 60, 24, -3.0, 1200, -0.36)
+    Track.sec(12, 40, 12, 0, -1200, 0)
+    Track.sec(22, 40, 22, 3.8, 0, 0.48)
+    Track.straight(40)
+    Track.close()
+    Track.pad(110, 6, 0); Track.pad(380, 6, 1); Track.pad(660, 6, -1); Track.pad(1000, 6, 0)
+    Track.decorate(PROP_KELP, PROP_CORAL, PROP_JELLY, 3, 0.60)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_REEF; TH_SUN = 0; TH_VOID = 0; TH_STARS = 0
+    TH_DR_N = 8; TH_DR_A = REGION_FISH; TH_DR_B = REGION_RAY; TH_DR_SC = 1.0
+    TH_SKY0_R = 120; TH_SKY0_G = 226; TH_SKY0_B = 236
+    TH_SKY1_R = 48;  TH_SKY1_G = 158; TH_SKY1_B = 214
+    TH_SKY2_R = 20;  TH_SKY2_G = 92;  TH_SKY2_B = 164
+    TH_GR1_R = 26;  TH_GR1_G = 112; TH_GR1_B = 140
+    TH_GR2_R = 20;  TH_GR2_G = 98;  TH_GR2_B = 126
+    TH_FOG_R = 30;  TH_FOG_G = 120; TH_FOG_B = 180
+    TH_ROADSET = 4; TH_RD1 = 78; TH_RD2 = 70
+end
+
+function Track.build_course5()
+    -- ORBIT RUN: deep space, a planet on the horizon, two barrel rolls.
+    Track.straight(30)
+    Track.sec(24, 40, 24, 3.0, 0, 0.36)
+    Track.sec(24, 40, 24, -3.4, 1200, -0.40)
+    Track.sec(12, 30, 12, 0, -1200, 0)
+    Track.straight(20)
+    Track.barrel(110, 1)
+    Track.straight(20)
+    Track.sec(20, 30, 20, 4.4, 0, 0.52)
+    Track.roll(26, 30, 26, -0.70)
+    Track.sec(20, 24, 20, -4.6, 1600, -0.56)
+    Track.sec(12, 30, 12, 0, -1600, 0)
+    Track.sec(18, 20, 18, 5.0, 0, 0.60)
+    Track.sec(18, 20, 18, -5.0, 0, -0.60)
+    Track.straight(30)
+    Track.barrel(120, -1)
+    Track.straight(30)
+    Track.sec(24, 50, 24, 3.6, 0, 0.44)
+    Track.sec(22, 40, 22, -4.0, 1400, -0.48)
+    Track.sec(12, 40, 12, 0, -1400, 0)
+    Track.straight(40)
+    Track.close()
+    Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(760, 6, 1); Track.pad(1100, 6, 0)
+    Track.decorate(PROP_ASTEROID, PROP_BEACON, PROP_CRYSTAL, 3, 0.50)
+    Track.signs()
+    TH_BACKDROP = REGION_BG_NEBULA; TH_SUN = 1; TH_VOID = 1; TH_STARS = 1
+    TH_SUN_REG = REGION_PLANET; TH_SUN_U = -170; TH_SUN_V = -74; TH_SUN_S = 0.9
+    TH_DR_N = 6; TH_DR_A = REGION_SAT; TH_DR_B = REGION_COMET; TH_DR_SC = 1.0
+    TH_SKY0_R = 6;   TH_SKY0_G = 4;   TH_SKY0_B = 26
+    TH_SKY1_R = 40;  TH_SKY1_G = 16;  TH_SKY1_B = 84
+    TH_SKY2_R = 112; TH_SKY2_G = 40;  TH_SKY2_B = 146
+    TH_GR1_R = 8;   TH_GR1_G = 6;   TH_GR1_B = 26
+    TH_GR2_R = 6;   TH_GR2_G = 4;   TH_GR2_B = 20
+    TH_FOG_R = 70;  TH_FOG_G = 34;  TH_FOG_B = 120
+    TH_ROADSET = 5; TH_RD1 = 78; TH_RD2 = 70
+end
+
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
 function Track.load(c)
     Track.reset()
     TRK_COURSE = c
     TRK_S = LEN_SCALE
+    TH_SUN_REG = REGION_SUN; TH_SUN_U = 150; TH_SUN_V = -64; TH_SUN_S = 1.1
+    TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
     if c == 0 then
         Track.build_course0()
     elseif c == 1 then
         Track.build_course1()
     elseif c == 2 then
         Track.build_course2()
-    else
+    elseif c == 3 then
         Track.build_course3()
+    elseif c == 4 then
+        Track.build_course4()
+    else
+        Track.build_course5()
     end
     TRK_LEN = TRK_N * SEG_LEN
     -- extra boost pads: the longer lap has room for more of them, each on a

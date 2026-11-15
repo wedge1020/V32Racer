@@ -26,6 +26,10 @@ function Audio.play_music(track)
         music.play(MUSIC2, 0, true, v)
     elseif track == 3 then
         music.play(MUSIC3, 0, true, v)
+    elseif track == 5 then
+        music.play(MUSIC5, 0, true, v)
+    elseif track == 6 then
+        music.play(MUSIC6, 0, true, v)
     else
         music.play(MUSIC4, 0, true, v)
     end

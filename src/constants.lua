@@ -93,7 +93,7 @@ local HIT_X         = 0.30     -- lateral overlap (half-road units)
 -- Courses and music slots.  Course N plays music track N (assets/music/trackNN.*);
 -- track 0 is the title / menu music.
 -- ----------------------------------------------------------------------------
-local COURSE_COUNT  = 4
+local COURSE_COUNT  = 6
 local MAX_SEGS      = 5800     -- the arrays are sized for the longest course
 local LEN_SCALE     = 2.0      -- every course section is built this many times longer (lap length)
 
@@ -124,4 +124,4 @@ local MC_MUSIC_VOL  = 1
 local MC_SFX_VOL    = 2
 local MC_ROT_SIGN   = 3
 local MC_QUALITY    = 4
-local MC_BEST_BASE  = 10       -- 10..13: best race time per course, in 1/60 s frames
+local MC_BEST_BASE  = 10       -- 10..15: best race time per course, in 1/60 s frames

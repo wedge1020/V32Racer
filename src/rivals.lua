@@ -60,7 +60,9 @@ end
 -- Lay the field out on the starting grid: rows of two, 520 units apart, the
 -- front row just behind the line.  The player takes the last slot.
 function Rivals.reset(course)
-    local skill = 0.90 + course * 0.025
+    local sk = course
+    if sk > 3 then sk = 3 end
+    local skill = 0.90 + sk * 0.025
     for i = 0, RIVAL_COUNT - 1 do
         local row = i // 2
         local col = i % 2

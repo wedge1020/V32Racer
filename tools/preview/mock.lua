@@ -64,6 +64,7 @@ local mc = {}
 memcard = {save=function(v,p) mc[p]=v end, load=function(p) return mc[p] end, title=nop}
 system = {frames=function() return M.frame end, cycles=function() return 150000 end}
 TEX_MAIN = 0
+TEX_B = 1
 for i,n in ipairs{"MUSIC0","MUSIC1","MUSIC2","MUSIC3","MUSIC4","SND_ENGINE","SND_BOOST","SND_CRASH","SND_BUMP","SND_SCRAPE","SND_BEEP","SND_GO","SND_LAP","SND_FINISH","SND_BLIP","SND_SELECT"} do _G[n]=i end
 assert(load(M.src, "=rr", "t"))()
 local od = Regions.define
