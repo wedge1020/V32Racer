@@ -131,7 +131,7 @@ stats:
 clean:
 	@if [ -f obj/.transient-assets ]; then while IFS= read -r f; do rm -f "$$f"; done < obj/.transient-assets; fi
 	rm -rf bin obj Make.* *.xml assets/*.vtex assets/*.vsnd assets/*.wav assets/*.png
-	rm -f ../V32Racer-project.zip
+	rm -f ../V32Racer-project.zip *.zip *.patch
 
 # Remove everything clean does, plus the assets unzipped from assets/*.zip
 mrproper: clean
