@@ -514,8 +514,8 @@ def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)
 # cross-section (rumble | asphalt [+ lane dashes] | rumble), so a band of road
 # is a single GPU draw.  Proportions: 24 px of rumble each side of 400 px of
 # asphalt, i.e. a band 2.24 x the road's half width wide.
-ROAD_ASPHALT = [(96, 88), (82, 74), (84, 74), (88, 78), ((46, 120, 144), (40, 108, 132)), ((44, 36, 92), (36, 30, 80))]
-ROAD_RUM = {4: ((60, 224, 232), (240, 252, 255)), 5: ((255, 70, 200), (90, 240, 255))}
+ROAD_ASPHALT = [(96, 88), (82, 74), (84, 74), (88, 78), ((46, 120, 144), (40, 108, 132)), ((44, 36, 92), (36, 30, 80)), ((104, 100, 102), (94, 90, 94))]
+ROAD_RUM = {4: ((60, 224, 232), (240, 252, 255)), 5: ((255, 70, 200), (90, 240, 255)), 6: ((244, 190, 60), (252, 250, 242))}
 ROAD_LANE = {4: (200, 250, 255), 5: (200, 180, 255)}
 def d_roadstrip(theme, par):
     def f(w, h):
@@ -792,6 +792,266 @@ def d_bg_nebula(w, h):
     return out
 
 # ----------------------------------------------------------------------------
+# MOO MEADOWS (countryside): cartoon cows, a barn, a windmill, hay, fences,
+# sunflowers, a hot-air balloon, a daytime sun and the patchwork-hills backdrop.
+# ----------------------------------------------------------------------------
+def _inked(c, box, fill, th=1.6):
+    x0, y0, x1, y1 = box
+    c.ell(x0 - th, y0 - th, x1 + th, y1 + th, INK + (255,))
+    c.ell(x0, y0, x1, y1, fill)
+
+def d_cow(spot, side, happy, flower):
+    """A chibi front-facing cow: huge head, big shiny eyes (or happy arcs),
+    pink muzzle, blush, floppy ears, little horns, a collar and a bell.
+    side = +1 / -1 picks the side of the head spot, ear and tail."""
+    def f(w, h):
+        c = Canvas(w, h)
+        WHITE = (255, 250, 244)
+        SHADE = (226, 214, 224)
+        PINK = (255, 178, 190)
+        HOOF = (70, 58, 76)
+        sx = side
+        for lx in (0.20, 0.66):                                   # legs
+            c.rect(w * lx, h * 0.80, w * (lx + 0.14), h * 0.985, WHITE, 3)
+            c.rect(w * lx, h * 0.93, w * (lx + 0.14), h * 0.995, HOOF, 2)
+        # tail hangs down one side, ending in a tuft
+        tx = 0.90 if sx > 0 else 0.10
+        tail = [(w * tx, h * 0.60), (w * (tx + 0.07 * sx), h * 0.68), (w * (tx + 0.05 * sx), h * 0.80)]
+        c.line(tail, INK + (255,), 4.2)
+        c.line(tail, WHITE, 2)
+        _inked(c, (w * (tx + 0.05 * sx) - 5, h * 0.78, w * (tx + 0.05 * sx) + 5, h * 0.88), spot, 1.2)
+        _inked(c, (w * 0.08, h * 0.46, w * 0.92, h * 0.94), WHITE)  # body
+        c.ell(w * 0.14, h * 0.74, w * 0.86, h * 0.92, SHADE)
+        c.ell(w * 0.10, h * 0.48, w * 0.90, h * 0.90, WHITE)
+        for (cx, cy, rx, ry) in [(0.22, 0.66, 0.11, 0.09), (0.80, 0.78, 0.10, 0.08), (0.30, 0.84, 0.07, 0.05)]:
+            if sx < 0: cx = 1 - cx
+            c.ell(w * (cx - rx), h * (cy - ry), w * (cx + rx), h * (cy + ry), spot)
+        c.rect(w * 0.30, h * 0.66, w * 0.70, h * 0.72, (230, 70, 90), 2)          # collar + bell
+        c.ell(w * 0.44, h * 0.68, w * 0.56, h * 0.82, INK + (255,))
+        c.ell(w * 0.455, h * 0.69, w * 0.545, h * 0.80, (255, 212, 70))
+        c.ell(w * 0.48, h * 0.72, w * 0.52, h * 0.75, (255, 246, 190))
+        for e in (-1, 1):                                                          # ears
+            ex = 0.5 + e * 0.37
+            _inked(c, (w * (ex - 0.13), h * 0.22, w * (ex + 0.13), h * 0.38), spot if e == sx else WHITE)
+            c.ell(w * (ex - 0.07), h * 0.25, w * (ex + 0.07), h * 0.35, PINK)
+        for e in (-1, 1):                                                          # horns
+            hx = 0.5 + e * 0.19
+            c.poly([(w * (hx - 0.05), h * 0.14), (w * (hx + 0.05), h * 0.14), (w * (hx + e * 0.07), h * 0.02)], INK + (255,))
+            c.poly([(w * (hx - 0.035), h * 0.13), (w * (hx + 0.035), h * 0.13), (w * (hx + e * 0.055), h * 0.045)], (255, 236, 176))
+        _inked(c, (w * 0.20, h * 0.10, w * 0.80, h * 0.66), WHITE, 1.8)             # head
+        c.ell(w * 0.24, h * 0.52, w * 0.76, h * 0.64, SHADE)
+        c.ell(w * 0.22, h * 0.11, w * 0.78, h * 0.60, WHITE)
+        px = 0.5 + sx * 0.17                                                       # spot round one eye
+        c.ell(w * (px - 0.15), h * 0.14, w * (px + 0.15), h * 0.44, spot)
+        c.ell(w * 0.40, h * 0.07, w * 0.60, h * 0.18, tuple(min(255, int(v * 1.5)) for v in spot))
+        _inked(c, (w * 0.28, h * 0.44, w * 0.72, h * 0.67), PINK, 1.4)             # muzzle
+        c.ell(w * 0.31, h * 0.46, w * 0.69, h * 0.64, (255, 200, 208))
+        c.ell(w * 0.37, h * 0.52, w * 0.43, h * 0.58, (150, 70, 96))
+        c.ell(w * 0.57, h * 0.52, w * 0.63, h * 0.58, (150, 70, 96))
+        c.line([(w * 0.44, h * 0.61), (w * 0.50, h * 0.635), (w * 0.56, h * 0.61)], (150, 70, 96), 1.4)
+        for e in (-1, 1):                                                          # eyes
+            ex = 0.5 + e * 0.145
+            if happy:
+                c.line([(w * (ex - 0.07), h * 0.34), (w * ex, h * 0.255), (w * (ex + 0.07), h * 0.34)], INK + (255,), 3.2)
+            else:
+                c.ell(w * (ex - 0.085), h * 0.20, w * (ex + 0.085), h * 0.46, INK + (255,))
+                c.ell(w * (ex - 0.065), h * 0.235, w * (ex + 0.065), h * 0.45, (120, 70, 44))
+                c.ell(w * (ex - 0.05), h * 0.30, w * (ex + 0.05), h * 0.45, (190, 120, 70))
+                c.ell(w * (ex - 0.058), h * 0.215, w * (ex + 0.012), h * 0.31, (255, 255, 255))
+                c.ell(w * (ex + 0.015), h * 0.36, w * (ex + 0.05), h * 0.41, (255, 255, 255))
+        for e in (-1, 1):                                                          # blush
+            ex = 0.5 + e * 0.235
+            c.ell(w * (ex - 0.05), h * 0.43, w * (ex + 0.05), h * 0.50, (255, 140, 170, 190))
+        if flower:
+            fx, fy = 0.5 - sx * 0.12, 0.10
+            for k in range(5):
+                a = k * 2 * math.pi / 5
+                px_, py_ = w * fx + math.cos(a) * 5, h * fy + math.sin(a) * 5
+                c.ell(px_ - 4, py_ - 4, px_ + 4, py_ + 4, (255, 170, 210))
+            c.ell(w * fx - 3, h * fy - 3, w * fx + 3, h * fy + 3, (255, 224, 90))
+        return c.finish()
+    return f
+
+def d_barn(w, h):
+    c = Canvas(w, h)
+    RED, DK, TRIM = (214, 70, 66), (150, 46, 58), (255, 248, 238)
+    c.rect(w * 0.12, h * 0.42, w * 0.88, h, RED)                                   # walls
+    c.rect(w * 0.12, h * 0.42, w * 0.20, h, DK)
+    c.rect(w * 0.12, h * 0.42, w * 0.155, h, TRIM); c.rect(w * 0.845, h * 0.42, w * 0.88, h, TRIM)
+    for i in range(1, 6):                                                          # board lines
+        c.rect(w * 0.12, h * (0.42 + i * 0.10), w * 0.88, h * (0.42 + i * 0.10) + 1.2, DK)
+    c.poly([(w * 0.02, h * 0.50), (w * 0.17, h * 0.22), (w * 0.34, h * 0.06), (w * 0.66, h * 0.06),
+            (w * 0.83, h * 0.22), (w * 0.98, h * 0.50), (w * 0.88, h * 0.50), (w * 0.12, h * 0.50)], (122, 56, 78))
+    c.poly([(w * 0.10, h * 0.46), (w * 0.20, h * 0.25), (w * 0.35, h * 0.10), (w * 0.65, h * 0.10),
+            (w * 0.80, h * 0.25), (w * 0.90, h * 0.46)], (170, 70, 84))
+    c.rect(w * 0.20, h * 0.255, w * 0.80, h * 0.285, (210, 110, 110))              # roof highlight
+    c.rect(w * 0.40, h * 0.20, w * 0.60, h * 0.40, TRIM)                           # hay-loft door
+    c.rect(w * 0.42, h * 0.22, w * 0.58, h * 0.38, (240, 200, 96))
+    c.rect(w * 0.425, h * 0.30, w * 0.575, h * 0.38, (214, 168, 70))
+    c.rect(w * 0.34, h * 0.62, w * 0.66, h, TRIM)                                  # big door
+    c.rect(w * 0.36, h * 0.65, w * 0.64, h, (176, 52, 60))
+    c.line([(w * 0.37, h * 0.66), (w * 0.63, h * 0.99)], TRIM, 3); c.line([(w * 0.63, h * 0.66), (w * 0.37, h * 0.99)], TRIM, 3)
+    c.rect(w * 0.495, h * 0.65, w * 0.505, h, TRIM)
+    return c.finish()
+
+def d_windmill(w, h):
+    c = Canvas(w, h)
+    hx, hy = w * 0.5, h * 0.30
+    c.poly([(w * 0.30, h), (w * 0.38, h * 0.36), (w * 0.62, h * 0.36), (w * 0.70, h)], (244, 238, 226))
+    c.poly([(w * 0.58, h * 0.36), (w * 0.62, h * 0.36), (w * 0.70, h), (w * 0.60, h)], (206, 196, 190))
+    c.rect(w * 0.44, h * 0.72, w * 0.56, h, (150, 96, 70), 2)                      # door
+    c.rect(w * 0.45, h * 0.50, w * 0.55, h * 0.60, (130, 190, 230), 2)             # window
+    c.poly([(w * 0.34, h * 0.38), (hx, h * 0.18), (w * 0.66, h * 0.38)], (214, 70, 66))
+    for k in range(4):                                                             # four sails
+        a = math.radians(28 + k * 90)
+        ux, uy = math.cos(a), math.sin(a)
+        nx, ny = -uy, ux
+        L = w * 0.46
+        c.poly([(hx + ux * 6 + nx * 1.5, hy + uy * 6 + ny * 1.5), (hx + ux * L + nx * 1.5, hy + uy * L + ny * 1.5),
+                (hx + ux * L - nx * 7, hy + uy * L - ny * 7), (hx + ux * 12 - nx * 7, hy + uy * 12 - ny * 7)], (250, 244, 232))
+        c.line([(hx + ux * 6, hy + uy * 6), (hx + ux * L, hy + uy * L)], (150, 96, 70), 2.6)
+        for t in (0.35, 0.6, 0.85):
+            c.line([(hx + ux * L * t, hy + uy * L * t), (hx + ux * L * t - nx * 7, hy + uy * L * t - ny * 7)], (200, 150, 110), 1.2)
+    c.ell(hx - 5, hy - 5, hx + 5, hy + 5, (214, 70, 66)); c.ell(hx - 2, hy - 2, hx + 2, hy + 2, (255, 214, 120))
+    return c.finish()
+
+def d_haybale(w, h):
+    c = Canvas(w, h)
+    cx, cy, R = w / 2.0, h * 0.54, h * 0.44
+    c.ell(cx - R * 1.02, cy + R * 0.55, cx + R * 1.02, cy + R * 1.02, (170, 130, 60, 140))   # base shade
+    c.ell(cx - R, cy - R, cx + R, cy + R, (236, 200, 96))
+    for rr, col in ((0.82, (210, 164, 70)), (0.60, (236, 200, 96)), (0.38, (210, 164, 70)), (0.18, (236, 200, 96))):
+        c.ell(cx - R * rr, cy - R * rr, cx + R * rr, cy + R * rr, col)
+    c.ell(cx - R * 0.78, cy - R * 0.9, cx - R * 0.2, cy - R * 0.5, (255, 232, 150))
+    c.line([(cx - R * 0.9, cy + R * 0.1), (cx + R * 0.9, cy + R * 0.1)], (190, 70, 70), 2)   # ribbon
+    return c.finish()
+
+def d_fence(w, h):
+    c = Canvas(w, h)
+    WOOD, SH = (250, 244, 232), (214, 200, 190)
+    for ry in (h * 0.30, h * 0.62):
+        c.rect(0, ry, w, ry + h * 0.14, WOOD)
+        c.rect(0, ry + h * 0.09, w, ry + h * 0.14, SH)
+    for px in (w * 0.06, w * 0.40, w * 0.72):
+        c.poly([(px, h * 0.06), (px + 8, h * 0.06), (px + 11, h * 0.18), (px + 4, h * 0.0), (px - 3, h * 0.18)], WOOD)
+        c.rect(px - 2, h * 0.14, px + 10, h, WOOD)
+        c.rect(px + 6, h * 0.14, px + 10, h, SH)
+    return c.finish()
+
+def d_sunflower(w, h):
+    c = Canvas(w, h)
+    cx, cy, R = w / 2.0, h * 0.30, w * 0.40
+    c.line([(cx, h), (cx + 2, cy + 8)], (60, 150, 70), 5)
+    c.poly([(cx + 1, h * 0.78), (w * 0.88, h * 0.62), (w * 0.80, h * 0.80)], (84, 180, 90))
+    c.poly([(cx - 1, h * 0.66), (w * 0.10, h * 0.50), (w * 0.20, h * 0.68)], (84, 180, 90))
+    for k in range(14):
+        a = k * 2 * math.pi / 14
+        px, py = cx + math.cos(a) * R * 0.78, cy + math.sin(a) * R * 0.78
+        c.ell(px - 6, py - 6, px + 6, py + 6, (255, 214, 60) if k % 2 else (255, 232, 100))
+    c.ell(cx - R * 0.58, cy - R * 0.58, cx + R * 0.58, cy + R * 0.58, (122, 74, 44))
+    c.ell(cx - R * 0.42, cy - R * 0.42, cx + R * 0.42, cy + R * 0.42, (92, 54, 36))
+    for ex in (-1, 1):                                                              # tiny face
+        c.ell(cx + ex * 5 - 2.2, cy - 4 - 2.4, cx + ex * 5 + 2.2, cy - 4 + 2.4, (255, 255, 255))
+    c.line([(cx - 4, cy + 4), (cx, cy + 7), (cx + 4, cy + 4)], (255, 220, 190), 1.4)
+    return c.finish()
+
+def d_balloon(w, h):
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.line([(cx - 9, h * 0.62), (cx - 6, h * 0.86)], (110, 80, 60), 1.4); c.line([(cx + 9, h * 0.62), (cx + 6, h * 0.86)], (110, 80, 60), 1.4)
+    c.poly([(w * 0.20, h * 0.44), (w * 0.80, h * 0.44), (w * 0.64, h * 0.66), (w * 0.36, h * 0.66)], (255, 140, 170))
+    c.ell(w * 0.06, h * 0.02, w * 0.94, h * 0.62, (255, 140, 170))
+    c.ell(w * 0.24, h * 0.02, w * 0.76, h * 0.62, (255, 246, 226))
+    c.ell(w * 0.40, h * 0.02, w * 0.60, h * 0.62, (130, 210, 250))
+    c.ell(w * 0.14, h * 0.08, w * 0.34, h * 0.28, (255, 230, 236))
+    c.rect(cx - 8, h * 0.84, cx + 8, h * 0.98, (160, 110, 70), 2)
+    return c.finish()
+
+def d_sun_day(w, h):
+    c = Canvas(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    for r, col in ((0.50, (255, 250, 190, 80)), (0.42, (255, 240, 150, 120))):
+        c.ell(cx - w * r, cy - h * r, cx + w * r, cy + h * r, col)
+    for k in range(12):
+        a = k * math.pi / 6
+        ca, sa = math.cos(a), math.sin(a)
+        na, nb = -sa, ca
+        r0, r1 = w * 0.31, w * (0.43 if k % 2 == 0 else 0.38)
+        for grow, col in ((2.0, INK + (255,)), (0.0, (255, 214, 70, 255))):
+            c.poly([(cx + ca * r0 + na * (7 + grow), cy + sa * r0 + nb * (7 + grow)),
+                    (cx + ca * (r1 + grow), cy + sa * (r1 + grow)),
+                    (cx + ca * r0 - na * (7 + grow), cy + sa * r0 - nb * (7 + grow))], col)
+    c.ell(cx - w * 0.27, cy - h * 0.27, cx + w * 0.27, cy + h * 0.27, INK + (255,))
+    c.ell(cx - w * 0.245, cy - h * 0.245, cx + w * 0.245, cy + h * 0.245, (255, 204, 70))
+    c.ell(cx - w * 0.20, cy - h * 0.20, cx + w * 0.20, cy + h * 0.20, (255, 232, 110))
+    c.ell(cx - w * 0.13, cy - h * 0.17, cx + w * 0.07, cy - h * 0.02, (255, 250, 200))
+    return c.finish()
+
+def d_bg_country(w, h):
+    """Anime countryside backdrop: pale far mountains, patchwork hills with
+    tiny farms, windmills and cows, rolling near meadows with flowers."""
+    import random
+    r = random.Random(61)
+    c = Canvas(w, h)
+    ys = periodic_height(w, (2, 3, 5), h * 0.46, h * 0.10, 51)                      # far mountains
+    c.poly([(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0]), (w, h), (0, h)], (170, 204, 238, 255))
+    c.poly([(x, ys[x] + 4) for x in range(0, w, 4)] + [(w, ys[0] + 4), (w, h), (0, h)], (188, 216, 242, 255))
+    mid = periodic_height(w, (3, 5, 8), h * 0.62, h * 0.07, 53)                      # patchwork hills
+    top = [(x, mid[x]) for x in range(0, w, 4)] + [(w, mid[0])]
+    c.poly([(x, y - 2) for x, y in top] + [(w, h), (0, h)], INK + (255,))
+    c.poly(top + [(w, h), (0, h)], (168, 222, 140, 255))
+    x = 10
+    while x < w - 80:                                                               # field patches
+        pw = r.randint(50, 110)
+        col = r.choice([(240, 218, 120), (206, 232, 120), (146, 206, 120), (248, 184, 196), (232, 200, 96)])
+        xs = [xx for xx in range(x, min(w - 1, x + pw), 4)]
+        c.poly([(xx, mid[xx] + 5) for xx in xs] + [(xx, mid[xx] + 17) for xx in reversed(xs)], col)
+        for j in range(1, 4):
+            c.poly([(xx, mid[xx] + 5 + j * 3.6) for xx in xs] + [(xx, mid[xx] + 6.4 + j * 3.6) for xx in reversed(xs)], shade(col, 0.88))
+        x += pw + r.randint(14, 60)
+    for bx, kind in ((150, 0), (330, 2), (520, 0), (700, 2), (880, 0)):             # tiny farms
+        by = mid[bx] + 3
+        if kind == 0:
+            c.rect(bx - 12, by - 15, bx + 12, by + 1, INK + (255,))
+            c.rect(bx - 11, by - 14, bx + 11, by, (214, 70, 66))
+            c.poly([(bx - 14, by - 13), (bx, by - 24), (bx + 14, by - 13)], INK + (255,))
+            c.poly([(bx - 12, by - 14), (bx, by - 22), (bx + 12, by - 14)], (160, 56, 70))
+            c.rect(bx - 3, by - 8, bx + 3, by, (255, 246, 232))
+            c.rect(bx + 16, by - 21, bx + 23, by + 1, INK + (255,)); c.rect(bx + 17, by - 20, bx + 22, by, (214, 214, 226))
+            c.ell(bx + 16, by - 25, bx + 24, by - 17, INK + (255,)); c.ell(bx + 17, by - 24, bx + 23, by - 18, (214, 70, 66))
+        else:
+            c.poly([(bx - 6, by + 1), (bx - 3, by - 24), (bx + 3, by - 24), (bx + 6, by + 1)], INK + (255,))
+            c.poly([(bx - 4.5, by), (bx - 2, by - 23), (bx + 2, by - 23), (bx + 4.5, by)], (246, 240, 230))
+            for k in range(4):
+                a = math.radians(30 + k * 90)
+                c.line([(bx, by - 24), (bx + math.cos(a) * 17, by - 24 + math.sin(a) * 17)], INK + (255,), 3.4)
+                c.line([(bx, by - 24), (bx + math.cos(a) * 17, by - 24 + math.sin(a) * 17)], (250, 244, 232), 1.6)
+    for k in range(16):                                                              # tiny cows on the hills
+        cx_ = r.randint(20, w - 20)
+        cy_ = mid[cx_] + r.randint(6, 18)
+        c.ell(cx_ - 4, cy_ - 2.4, cx_ + 4, cy_ + 2.4, INK + (255,))
+        c.ell(cx_ - 3, cy_ - 1.6, cx_ + 3, cy_ + 1.6, (255, 250, 244))
+        c.ell(cx_ - 1.6, cy_ - 1.4, cx_ + 0.2, cy_ + 0.4, (60, 50, 70))
+    near = periodic_height(w, (4, 7, 13), h * 0.84, h * 0.06, 57)                    # near meadow
+    top = [(x, near[x]) for x in range(0, w, 4)] + [(w, near[0])]
+    c.poly([(x, y - 2) for x, y in top] + [(w, h), (0, h)], INK + (255,))
+    c.poly(top + [(w, h), (0, h)], (112, 204, 100, 255))
+    for k in range(26):                                                              # round trees on it
+        tx = r.randint(14, w - 14)
+        ty = near[tx] + 1
+        rr = r.uniform(6, 10)
+        pink = r.random() < 0.25
+        c.rect(tx - 1.2, ty - rr * 0.6, tx + 1.2, ty + 2, INK + (255,))
+        c.ell(tx - rr - 1.5, ty - rr * 2.1 - 1.5, tx + rr + 1.5, ty - rr * 0.1 + 1.5, INK + (255,))
+        c.ell(tx - rr, ty - rr * 2.1, tx + rr, ty - rr * 0.1, (255, 170, 200) if pink else (70, 168, 84))
+        c.ell(tx - rr * 0.6, ty - rr * 1.9, tx + rr * 0.1, ty - rr * 1.2, (255, 214, 230) if pink else (130, 214, 120))
+    for k in range(70):                                                              # wildflowers
+        fx = r.randint(4, w - 4)
+        fy = near[fx] + r.randint(4, 12)
+        c.ell(fx - 1.4, fy - 1.4, fx + 1.4, fy + 1.4, r.choice([(255, 240, 120), (255, 182, 214), (255, 255, 255)]))
+    return c.finish()
+
+# ----------------------------------------------------------------------------
 # Item table:  name, w, h, hot_x, hot_y (region-relative), draw function
 # hot_* may be fractions of w/h (floats <= 1.0 with a trailing 'f') -- here we
 # give explicit pixel values through lambdas for clarity.
@@ -841,6 +1101,8 @@ ITEMS = [
     ("ROAD_4_1",      448,  8,   224,         4,           d_roadstrip(4, 1)),
     ("ROAD_5_0",      448,  8,   224,         4,           d_roadstrip(5, 0)),
     ("ROAD_5_1",      448,  8,   224,         4,           d_roadstrip(5, 1)),
+    ("ROAD_6_0",      448,  8,   224,         4,           d_roadstrip(6, 0)),
+    ("ROAD_6_1",      448,  8,   224,         4,           d_roadstrip(6, 1)),
     ("SAKURA",        96,   128, 48,          126,         anime(d_sakura, 2, 5)),
     ("CORAL",         80,   96,  40,          94,          anime(d_coral, 2, 5)),
     ("KELP",          48,   128, 24,          126,         anime(d_kelp, 2, 5)),
@@ -851,6 +1113,14 @@ ITEMS = [
     ("EMO_EXCL",      44,   56,  22,          56,          lambda w, h: toon(d_emo_excl(w, h), 2, 0)),
     ("EMO_STAR",      56,   56,  28,          28,          lambda w, h: toon(d_emo_star(w, h), 2, 0)),
     ("EMO_DROP",      40,   52,  20,          52,          lambda w, h: toon(d_emo_drop(w, h), 2, 0)),
+    # MOO MEADOWS
+    ("COW_A",         96,   96,  48,          94,          anime(d_cow((52, 44, 60), 1, False, False), 2, 5)),
+    ("COW_B",         96,   96,  48,          94,          anime(d_cow((176, 112, 72), -1, True, True), 2, 5)),
+    ("BARN",          128,  112, 64,          110,         anime(d_barn, 2, 5)),
+    ("WINDMILL",      96,   144, 48,          142,         anime(d_windmill, 2, 5)),
+    ("HAYBALE",       64,   56,  32,          54,          anime(d_haybale, 2, 5)),
+    ("FENCE",         96,   48,  48,          46,          anime(d_fence, 2, 6)),
+    ("SUNFLOWER",     56,   96,  28,          94,          anime(d_sunflower, 2, 5)),
 ]
 
 # Second sheet (assets/rimrunner_bg.png): everything drawn only by the
@@ -874,6 +1144,9 @@ ITEMS2 = [
     ("BG_SPACE",       1024, 96,  0,           96,          d_space),
     ("BG_REEF",        1024, 96,  0,           96,          d_bg_reef),
     ("BG_NEBULA",      1024, 96,  0,           96,          d_bg_nebula),
+    ("SUN_DAY",        160,  160, 80,          80,          d_sun_day),
+    ("BALLOON",        56,   72,  28,          36,          anime(d_balloon, 2, 5)),
+    ("BG_COUNTRY",     1024, 96,  0,           96,          d_bg_country),
 ]
 REGION2_BASE = 100
 
@@ -886,6 +1159,8 @@ PROPS = [
     ("CRYSTAL", 520, 0.0), ("FLOATROCK", 800, 0.0), ("SAKURA", 600, 0.0),
     ("CORAL", 520, 0.0), ("KELP", 360, 0.0), ("JELLY", 420, 0.0), ("ASTEROID", 700, 0.0), ("BEACON", 300, 0.0), ("WARN", 380, 0.0),
     ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
+    ("COW_A", 480, 0.0), ("COW_B", 480, 0.0), ("COW_B", 320, 0.0, "CALF"), ("BARN", 900, 0.0),
+    ("WINDMILL", 520, 0.0), ("HAYBALE", 340, 0.0), ("FENCE", 640, 0.0), ("SUNFLOWER", 300, 0.0),
 ]
 
 def pack(items):
@@ -901,8 +1176,32 @@ def pack(items):
         x += w + PAD; shelf_h = max(shelf_h, h)
     return pos, y + shelf_h
 
-def build_sheet(items, png_name):
-    pos, used_h = pack(items)
+def pack_skyline(items):
+    """Bottom-left skyline packer: each region goes where it sits lowest (leftmost
+    on a tie), so small sprites fill the gaps beside the big ones."""
+    sky = [0] * SHEET_W
+    wide = [i for i in range(len(items)) if items[i][1] >= SHEET_W]      # full-width strips go underneath
+    order = sorted([i for i in range(len(items)) if i not in wide], key=lambda i: (-items[i][2], -items[i][1], i))
+    pos = {}
+    for i in order:
+        name, w, h = items[i][0], items[i][1], items[i][2]
+        best = None
+        for x in range(0, SHEET_W - w + 1):
+            y = max(sky[x:x + w])
+            if best is None or y < best[0]:
+                best = (y, x)
+        y, x = best
+        pos[name] = (x, y)
+        for xx in range(x, min(SHEET_W, x + w + PAD)):
+            sky[xx] = y + h + PAD
+    y = max(sky)
+    for i in wide:
+        pos[items[i][0]] = (0, y)
+        y += items[i][2] + PAD
+    return pos, y - PAD
+
+def build_sheet(items, png_name, packer=pack):
+    pos, used_h = packer(items)
     assert used_h <= SHEET_H, "sprite sheet overflow (%s: %d)" % (png_name, used_h)
     sheet = Image.new("RGBA", (SHEET_W, SHEET_H), (0, 0, 0, 0))
     for (name, w, h, hx, hy, fn) in items:
@@ -917,7 +1216,7 @@ def build_sheet(items, png_name):
 
 def main():
     pos1, used1 = build_sheet(ITEMS, "rimrunner_sprites.png")
-    pos2, used2 = build_sheet(ITEMS2, "rimrunner_bg.png")
+    pos2, used2 = build_sheet(ITEMS2, "rimrunner_bg.png", pack_skyline)
     ids = {it[0]: i for i, it in enumerate(ITEMS)}
     ids2 = {it[0]: REGION2_BASE + i for i, it in enumerate(ITEMS2)}
     allids = dict(ids); allids.update(ids2)
@@ -947,12 +1246,12 @@ def main():
     lines += ["end", "", "-- Roadside props: PROP id (1..PROP_COUNT; 0 = none) -> region, world width,",
               "-- and K = world units per texel (screen scale = K * perspective scale).",
               "PROP_COUNT = %d" % len(PROPS), "PROP_REGION = {}", "PROP_K = {}", "PROP_HIT = {}"]
-    for i, (name, ww, hit) in enumerate(PROPS):
+    for i, (name, ww, hit, *alias) in enumerate(PROPS):
         it = byname[name]
         lines.append("PROP_REGION[%d] = %d; PROP_K[%d] = %.4f; PROP_HIT[%d] = %.3f  -- %s"
                      % (i + 1, allids[name], i + 1, ww / float(it[1]), i + 1, hit, name))
-    for i, (name, ww, hit) in enumerate(PROPS):
-        lines.append("PROP_%s = %d" % (name, i + 1))
+    for i, (name, ww, hit, *alias) in enumerate(PROPS):
+        lines.append("PROP_%s = %d" % (alias[0] if alias else name, i + 1))
     out = os.path.join(ROOT, "src", "regions_gen.lua")
     with open(out, "w") as fh:
         fh.write("\n".join(lines) + "\n")

@@ -4,7 +4,7 @@
 -- Channel plan (see constants.lua): 0 music, 1 engine loop (its playback
 -- speed follows the craft's speed), 2.. one-shot effects, one channel each.
 -- Sound ids are the resource numbers v32lua assigns to the --#sound hints in
--- rimrunner.lua, in hint order.
+-- V32Racer.lua, in hint order.
 -- ============================================================================
 
 Audio = {}
@@ -30,6 +30,8 @@ function Audio.play_music(track)
         music.play(MUSIC5, 0, true, v)
     elseif track == 6 then
         music.play(MUSIC6, 0, true, v)
+    elseif track == 7 then
+        music.play(MUSIC7, 0, true, v)
     else
         music.play(MUSIC4, 0, true, v)
     end
@@ -111,13 +113,15 @@ function Audio.rival_update(pz, pv)
     ioports.spu.chanvolume = vol * AU_SFX_VOL
 end
 
--- A roadside prop whips past (rate-limited).
+-- A roadside prop whips past (rate-limited).  AU_WHOOSH_GAIN is the one knob
+-- for how loud the fly-by sits in the mix (1.0 = the level it had in v0.10).
 AU_FLY_LAST = -100
+AU_WHOOSH_GAIN = 0.55
 function Audio.whoosh(loud)
     local f = system.frames()
     if f - AU_FLY_LAST < 9 then return end
     AU_FLY_LAST = f
-    sfx.play(SND_WHOOSH, CH_WHOOSH, loud * AU_SFX_VOL)
+    sfx.play(SND_WHOOSH, CH_WHOOSH, loud * AU_WHOOSH_GAIN * AU_SFX_VOL)
 end
 
 -- A craft passes a craft.

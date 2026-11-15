@@ -53,6 +53,11 @@ TRK_HASRX   = false    -- the course has at least one barrel roll
 TRK_NB      = 0        -- number of barrel rolls
 TRK_BARREL  = {}       -- first segment of each
 TH_VOID     = 0        -- 1 = no ground at all (the track floats in space)
+-- Anime speed lines (Hud.speedlines): colour at cruising speed and while boosting.
+-- Packed words from rgba() -- NOT hex literals in a variable, which float32 rounds.
+-- Dark ink reads best on the bright courses; the night and space courses use white.
+TH_SL_COL   = 0
+TH_SL_COLB  = 0
 TH_STARS    = 0
 -- Sky gradient (top, mid, horizon), ground (two alternating shades), fog
 TH_SKY0_R = 0; TH_SKY0_G = 0; TH_SKY0_B = 0
@@ -72,6 +77,7 @@ COURSE_NAME[2] = "NEON SPIRE"
 COURSE_NAME[3] = "SKYLOOP"
 COURSE_NAME[4] = "REEF RUSH"
 COURSE_NAME[5] = "ORBIT RUN"
+COURSE_NAME[6] = "MOO MEADOWS"
 COURSE_BLURB = {}
 COURSE_BLURB[0] = "EASY  - gentle banked curves"
 COURSE_BLURB[1] = "MEDIUM - hills and long banks"
@@ -79,6 +85,7 @@ COURSE_BLURB[2] = "HARD  - steep banks, tight turns"
 COURSE_BLURB[3] = "EXPERT - the road rolls, even on the straights"
 COURSE_BLURB[4] = "MEDIUM - underwater swells and sweeping bends"
 COURSE_BLURB[5] = "HARD  - deep space, barrel rolls"
+COURSE_BLURB[6] = "EASY  - cows, hay and gentle hills"
 
 PROP_OFF = {}          -- lateral distance (half-road units) a prop of each kind stands at
 
@@ -253,7 +260,7 @@ function Track.signs()
 end
 
 -- ----------------------------------------------------------------------------
--- The four courses.  Rough lap time at top speed is segments / 57 seconds.
+-- The courses.  Rough lap time at top speed is segments / 57 seconds.
 -- ----------------------------------------------------------------------------
 function Track.build_course0()
     -- SUNSET COAST: gentle, wide, a lot of "learn to lean".
@@ -559,6 +566,104 @@ function Track.build_course5()
     TH_ROADSET = 5; TH_RD1 = 78; TH_RD2 = 70
 end
 
+-- Roadside prop for MOO MEADOWS.  zone 0 = cow pasture, 1 = orchard, 2 = farmyard.
+function Track.meadow_pick(zone)
+    local k = Track.rnd()
+    if zone == 0 then
+        if k < 0.30 then return PROP_COW_A end
+        if k < 0.55 then return PROP_COW_B end
+        if k < 0.68 then return PROP_CALF end
+        if k < 0.82 then return PROP_FENCE end
+        if k < 0.92 then return PROP_HAYBALE end
+        return PROP_SUNFLOWER
+    elseif zone == 1 then
+        if k < 0.34 then return PROP_BUSHTREE end
+        if k < 0.58 then return PROP_SAKURA end
+        if k < 0.80 then return PROP_PINE end
+        if k < 0.92 then return PROP_SUNFLOWER end
+        return PROP_COW_B
+    end
+    if k < 0.12 then return PROP_BARN end
+    if k < 0.22 then return PROP_WINDMILL end
+    if k < 0.46 then return PROP_HAYBALE end
+    if k < 0.64 then return PROP_FENCE end
+    if k < 0.82 then return PROP_SUNFLOWER end
+    return PROP_COW_A
+end
+
+-- Scenery in stretches: a few dozen segments of cow pasture, then an orchard,
+-- then a farmyard with a barn or a windmill, and so on (pastures come twice as often).
+function Track.decorate_meadow()
+    local zone = 0
+    local left = 0
+    for i = 6, TRK_N - 1, 3 do
+        if left <= 0 then
+            zone = math.floor(Track.rnd() * 3.99)
+            if zone == 3 then zone = 0 end
+            left = 10 + math.floor(Track.rnd() * 14)
+        end
+        left = left - 1
+        local dens = 0.62
+        if zone == 1 then dens = 0.50 end
+        local l = 0
+        local r = 0
+        if Track.rnd() < dens then l = Track.meadow_pick(zone) end
+        if Track.rnd() < dens then r = Track.meadow_pick(zone) end
+        TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + l * 64 + r
+    end
+end
+
+function Track.build_course6()
+    -- MOO MEADOWS: an easy cruise through the pastures.  Long gentle bends,
+    -- rolling hills to crest, a couple of lazy esses between the cow fields.
+    Track.straight(36)
+    Track.sec(22, 44, 22, 2.0, 1100, 0.20)
+    Track.sec(12, 30, 12, 0, 900, 0)
+    Track.sec(16, 20, 16, 0, -2000, 0)
+    Track.sec(24, 40, 24, -2.6, 0, -0.28)
+    Track.straight(30)
+    Track.sec(18, 24, 18, 3.0, 800, 0.32)
+    Track.sec(18, 24, 18, -3.0, -800, -0.32)
+    Track.sec(14, 50, 14, 0, 0, 0)
+    Track.sec(24, 50, 24, 3.4, 0, 0.36)
+    Track.straight(44)
+    Track.sec(16, 20, 16, 0, 1400, 0)
+    Track.sec(16, 20, 16, 0, -1400, 0)
+    Track.sec(16, 20, 16, 0, 1400, 0)
+    Track.sec(16, 20, 16, 0, -1400, 0)
+    Track.sec(22, 40, 22, -3.2, 0, -0.34)
+    Track.sec(18, 20, 18, 3.6, 0, 0.38)
+    Track.straight(40)
+    Track.sec(26, 70, 26, -2.4, 1600, -0.26)
+    Track.sec(12, 40, 12, 0, -1600, 0)
+    Track.sec(20, 30, 20, 3.8, 0, 0.40)
+    Track.sec(20, 30, 20, -3.8, 0, -0.40)
+    Track.sec(20, 30, 20, 3.8, 0, 0.40)
+    Track.straight(50)
+    Track.sec(24, 60, 24, -3.0, 0, -0.32)
+    Track.sec(14, 40, 14, 0, 1000, 0)
+    Track.sec(14, 40, 14, 0, -1000, 0)
+    Track.sec(22, 50, 22, 3.2, 0, 0.34)
+    Track.sec(20, 30, 20, -2.8, 0, -0.30)
+    Track.straight(44)
+    Track.close()
+    Track.pad(100, 6, 0); Track.pad(360, 6, 1); Track.pad(640, 6, -1); Track.pad(900, 6, 0)
+    Track.pad(1180, 6, 1); Track.pad(1480, 6, -1)
+    Track.decorate_meadow()
+    Track.signs()
+    TH_BACKDROP = REGION_BG_COUNTRY; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
+    TH_SUN_REG = REGION_SUN_DAY; TH_SUN_U = 170; TH_SUN_V = -60; TH_SUN_S = 0.62
+    TH_DR_N = 8; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_BALLOON; TH_DR_SC = 0.85
+    TH_DR_VA = 1.0; TH_DR_VB = 0.35; TH_DR_BOB = 2; TH_DR_MUL = rgba(238, 248, 255)
+    TH_SKY0_R = 70;  TH_SKY0_G = 148; TH_SKY0_B = 236
+    TH_SKY1_R = 130; TH_SKY1_G = 204; TH_SKY1_B = 250
+    TH_SKY2_R = 255; TH_SKY2_G = 240; TH_SKY2_B = 204
+    TH_GR1_R = 112; TH_GR1_G = 204; TH_GR1_B = 100
+    TH_GR2_R = 98;  TH_GR2_G = 188; TH_GR2_B = 90
+    TH_FOG_R = 132; TH_FOG_G = 208; TH_FOG_B = 112
+    TH_ROADSET = 6; TH_RD1 = 82; TH_RD2 = 74
+end
+
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
 function Track.load(c)
     Track.reset()
@@ -568,6 +673,7 @@ function Track.load(c)
     TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
     TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
     TRK_HASRX = false; TRK_NB = 0
+    TH_SL_COL = rgba(0, 0, 0, 145); TH_SL_COLB = rgba(0, 0, 0, 225)
     if c == 0 then
         Track.build_course0()
     elseif c == 1 then
@@ -578,8 +684,14 @@ function Track.load(c)
         Track.build_course3()
     elseif c == 4 then
         Track.build_course4()
-    else
+    elseif c == 5 then
         Track.build_course5()
+    else
+        Track.build_course6()
+    end
+    -- night and space: white streaks (dark ones vanish against the sky and road)
+    if c == 2 or c == 3 or c == 5 then
+        TH_SL_COL = rgba(255, 255, 255, 150); TH_SL_COLB = rgba(255, 255, 255, 235)
     end
     Track.warn_barrels()
     TRK_LEN = TRK_N * SEG_LEN

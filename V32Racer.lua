@@ -18,7 +18,7 @@
 -- A second one for the backdrops, sun / planet and drifting sprites.
 --#texture TEX_B "assets/rimrunner_bg.png"
 
--- Music.  MUSIC0 is the title / menu track, MUSIC1..4 are courses 1..4.  The
+-- Music.  MUSIC0 is the title / menu track, MUSIC1..7 are courses 1..7.  The
 -- Makefile builds each from assets/music/trackNN.* (m4a, mp3, ogg, flac or
 -- wav) with ffmpeg; a missing track becomes a second of silence, so the cart
 -- always builds.  Hint ORDER is resource order -- append, never reorder.
@@ -45,6 +45,8 @@
 -- Courses 5 and 6 (REEF RUSH, ORBIT RUN).
 --#sound MUSIC5 "assets/music/track05.wav"
 --#sound MUSIC6 "assets/music/track06.wav"
+-- Course 7 (MOO MEADOWS).
+--#sound MUSIC7 "assets/music/track07.wav"
 
 -- ============================================================================
 -- MULTIFILE: PREPROCESSOR --#include's

@@ -398,9 +398,9 @@ function Road.render(pos, px, roll)
                 local rreg = REGION_ROAD_0_0 + TH_ROADSET * 2 + par
                 local cAsp = 0
                 if idx == 0 then
-                    cAsp = 0xFFF0F0F0
+                    cAsp = rgba(240, 240, 240)
                 elseif idx == 1 then
-                    cAsp = 0xFF1C1818
+                    cAsp = rgba(28, 24, 24)
                 end
 
                 ioports.gpu.region = rreg

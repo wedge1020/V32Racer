@@ -445,7 +445,7 @@ function Game.draw_select()
     Hud.panel(0, 0, SCREEN_W - 1, 28)
     Hud.center(HALF_W, 9, "SELECT COURSE")
     for i = 0, COURSE_COUNT - 1 do
-        local y = 40 + i * 40
+        local y = 36 + i * 38
         if i == GM_SEL then
             rectfill(110, y - 6, SCREEN_W - 111, y + 30, rgba(255, 150, 200, 235))
             rectfill(113, y - 3, SCREEN_W - 114, y + 27, rgba(40, 24, 70, 240))
@@ -461,17 +461,17 @@ function Game.draw_select()
             Hud.time(500, y, GM_BEST[i])
         end
     end
-    -- difficulty
-    rectfill(110, 286, SCREEN_W - 111, 318, rgba(255, 220, 90, 235))
-    rectfill(113, 289, SCREEN_W - 114, 315, rgba(40, 24, 70, 240))
-    print(130, 296, "<")
-    print(150, 296, "DIFFICULTY")
-    print(300, 296, DIFF_NAME[DIFFICULTY])
-    print(SCREEN_W - 140, 296, ">")
+    -- difficulty (below the seven course rows)
+    rectfill(110, 298, SCREEN_W - 111, 330, rgba(255, 220, 90, 235))
+    rectfill(113, 301, SCREEN_W - 114, 327, rgba(40, 24, 70, 240))
+    print(130, 308, "<")
+    print(150, 308, "DIFFICULTY")
+    print(300, 308, DIFF_NAME[DIFFICULTY])
+    print(SCREEN_W - 140, 308, ">")
     for k = 0, 3 do
         local c = rgba(60, 50, 90)
         if k <= DIFFICULTY then c = rgba(255, 90 + 40 * (3 - k), 90) end
-        rectfill(440 + k * 22, 294, 440 + k * 22 + 16, 310, c)
+        rectfill(440 + k * 22, 306, 440 + k * 22 + 16, 322, c)
     end
     Hud.center(HALF_W, SCREEN_H - 24, "UP/DOWN COURSE  LEFT/RIGHT DIFFICULTY  A START")
 end

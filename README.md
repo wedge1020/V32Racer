@@ -3,7 +3,7 @@
 A 2.5D banking hover-racer for the Vircon32, written in Lua and built with
 `v32lua`.  Think Pole Position / Rad Racer / F-Zero, but the road *rolls*:
 corners are banked, a few straights corkscrew, and your craft banks with it.
-Three laps, seven AI rivals, four courses, boost pads, a title/attract mode,
+Three laps, seven AI rivals, seven courses, boost pads, a title/attract mode,
 course select, countdown, results with best times on the memory card, and a
 pause menu.
 
@@ -94,16 +94,16 @@ per frame in this game.
 
 ## Music
 
-`assets/music/track00..04.m4a` are the tracks you supplied (renamed):
-00 title/menu, 01-04 courses 1-4.  Swap any file (m4a, mp3, ogg, flac or wav,
+`assets/music/track00..07.m4a` are the tracks you supplied (renamed):
+00 title/menu, 01-07 courses 1-7 (07 is MOO MEADOWS; 05 and 06 are still placeholders).  Swap any file (m4a, mp3, ogg, flac or wav,
 same base name) to change the slot.  The Makefile converts with ffmpeg to
 44.1 kHz 16-bit stereo WAV.
 
 ## Layout
 
-    rimrunner.lua        cartridge hints, --#include list, init()/game_loop()
+    V32Racer.lua        cartridge hints, --#include list, init()/game_loop()
     src/constants.lua    all tuning (file-local constants, folded at compile time)
-    src/track.lua        course builder + the four courses
+    src/track.lua        course builder + the seven courses
     src/road.lua         pseudo-3D renderer, banked bands, haze, props, player craft
     src/rivals.lua       AI rivals
     src/player.lua       physics, laps, collisions
@@ -124,7 +124,7 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 ## v0.5 notes
 
 * Speeds raised ~45% (`MAX_SPEED` 280, `BOOST_SPEED` 380; accel/brake/coast scaled to match; km/h readout rescaled so it still shows ~330 at top speed).  All the numbers are in `src/constants.lua`.
-* `Hud.speedlines(sp, boosting)`: anime-style streaks radiating from the vanishing point, up to 20 draws, appearing above 70% of top speed and at full strength with a boost.  Tune `SL_N`, the radius/length and the alpha (`0x90FFFFFF`) in `src/hud.lua`.
+* `Hud.speedlines(sp, boosting)`: anime-style streaks radiating from the vanishing point, up to 20 draws, appearing above 70% of top speed and at full strength with a boost.  Tune `SL_N` and the radius/length in `src/hud.lua`; the colour is per course (`TH_SL_COL` / `TH_SL_COLB`, see v0.11).
 
 ## v0.6 notes
 
@@ -178,3 +178,27 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 
 Nothing here has been run on a real emulator yet: smoke test (all six courses, all
 difficulties) and the draw-log preview only.
+
+
+## v0.11
+
+- **Course 7, MOO MEADOWS** (EASY): rolling green pastures, long gentle bends and hills to crest.
+  Cartoon cows with big shiny eyes and spots (two coats, plus a calf), a red barn, a windmill,
+  hay rolls, white fences and sunflowers, laid out in stretches (cow pasture / orchard / farmyard,
+  `Track.decorate_meadow`).  Daytime sun, drifting clouds and hot-air balloons, a patchwork-hills
+  backdrop with tiny farms and cows, golden/white rumble strips.  Music is `assets/music/track07.m4a`
+  (`MUSIC7`, appended after `MUSIC6`).  Rivals use the MEDIUM-level base pace.  `COURSE_COUNT` is 7;
+  best-time slots still fit (`10 + difficulty*8 + course`, course 6 -> 16..40).
+- **Select screen** is re-laid out for seven rows (38 px pitch, difficulty panel moved down).
+- **Fly-by whoosh quieter**: `AU_WHOOSH_GAIN` (0.55) in `src/audio.lua` scales it; 1.0 is the old level.
+- **Speed lines were drawn BLACK, not white, on every course.**  `local col = 0x90FFFFFF` kept a 32-bit
+  colour word in a float32 variable, which rounds it to `0x91000000`.  Colours that live in variables
+  must come from `rgba()`.  The streaks now take `TH_SL_COL` / `TH_SL_COLB` (cruise / boost) from the
+  course: dark ink on the bright courses (as before), WHITE on NEON SPIRE, SKYLOOP and ORBIT RUN
+  (`Track.load`).  The start/finish-line colours in `Road.render` had the same bug (`cAsp`) and now use `rgba()`.
+- **Sheet packing**: `tools/gen_sprites.py` packs the second sheet with a skyline packer (the shelf
+  packer left a 600x256 hole beside the planet and sun, and the sheet was full); `PROPS` entries can
+  carry an alias (`PROP_CALF` is COW_B at a smaller world width).  Road strips for set 6 follow set 5
+  (the renderer indexes them as `REGION_ROAD_0_0 + set*2 + parity`).
+- The main file is now `V32Racer.lua` (the Makefile already expected that name).  Texture file names
+  (`rimrunner_*.png`) and the codename in a few comments are unchanged.

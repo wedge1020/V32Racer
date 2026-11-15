@@ -93,7 +93,7 @@ local HIT_X         = 0.30     -- lateral overlap (half-road units)
 -- Courses and music slots.  Course N plays music track N (assets/music/trackNN.*);
 -- track 0 is the title / menu music.
 -- ----------------------------------------------------------------------------
-local COURSE_COUNT  = 6
+local COURSE_COUNT  = 7
 local MAX_SEGS      = 5800     -- the arrays are sized for the longest course
 local LEN_SCALE     = 2.0      -- every course section is built this many times longer (lap length)
 

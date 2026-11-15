@@ -6,7 +6,7 @@ local function slurp(p) local f=assert(io.open(p)); local s=f:read("a"); f:close
 local function splice(p)
   return (slurp(p):gsub('\n%-%-#include "([^"]+)"', function(q) return "\n"..splice(q) end))
 end
-M.src = splice("rimrunner.lua")
+M.src = splice("V32Racer.lua")
 M.frame, M.keys, M.held = 0, {}, {}
 local function nop() end
 -- GPU budget model (see doc/TIC80.md / headless README): a draw costs its whole

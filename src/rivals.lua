@@ -94,6 +94,7 @@ end
 function Rivals.reset(course)
     local sk = course
     if sk > 3 then sk = 3 end
+    if course == 6 then sk = 1 end          -- MOO MEADOWS: an easy cruise
     local skill = 0.90 + sk * 0.025 + DF_SKILL
     for i = 0, RIVAL_COUNT - 1 do
         local row = i // 2

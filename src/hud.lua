@@ -206,7 +206,7 @@ function Hud.speedlines(sp, boosting)
     local rate = 0.040 + sp * 0.050
     local thick = 0.20
     local lenk = 1.0
-    local col = 0x90FFFFFF
+    local col = TH_SL_COL
     if boosting == 1 then
         -- boost: every streak, thicker, longer, brighter, faster; the first
         -- moments after a pad are a full burst
@@ -214,7 +214,7 @@ function Hud.speedlines(sp, boosting)
         rate = 0.170
         thick = 0.34
         lenk = 1.7
-        col = 0xE0FFFFFF
+        col = TH_SL_COLB
         if PL_BOOST > BOOST_FRAMES - 28 then
             lenk = 2.4
             thick = 0.46
