@@ -1,4 +1,4 @@
-# V32Racer (project name: rimrunner)
+# V32Racer
 
 A 2.5D banking hover-racer for the Vircon32, written in Lua and built with
 `v32lua`.  Think Pole Position / Rad Racer / F-Zero, but the road *rolls*:
@@ -15,7 +15,7 @@ pause menu.
 
 ## Build
 
-    make            # bin/rimrunner.v32 (+ bin/rimrunnerOpt.v32 if v32opt is installed)
+    make            # bin/V32Racer.v32 (+ bin/V32RacerOpt.v32 if v32opt is installed)
     make debug      # with -g
     make clean / make mrproper
 

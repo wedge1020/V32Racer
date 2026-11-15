@@ -1,13 +1,13 @@
-# rimrunner -- build with `make` (or `make debug`).
+# V32Racer -- build with `make` (or `make debug`).
 #
 # The work is done by the Make.sh that v32lua writes when it compiles the
 # game:  it  converts  the  textures and  sounds,  assembles,  packs  the
 # cartridge, and  (when v32opt  is installed)  builds the  optimized one,
-# bin/rimrunnerOpt.v32. This  Makefile only prepares the  assets Make.sh
+# bin/V32RacerOpt.v32.  This Makefile  only prepares  the assets  Make.sh
 # expects, runs  it, and  tidies up.  (The generated  script and  the XML
 # files are rewritten on every compile; `make clean` removes them.)
 #
-#   make            build bin/rimrunner.v32 and bin/rimrunnerOpt.v32
+#   make            build bin/V32Racer.v32 and bin/V32RacerOpt.v32
 #   make debug      the same with -g: source line and variable maps for v32sim
 #   make stats      compile and show what each optimizer pass did (v32opt -v)
 #   make clean      remove the build products
@@ -17,7 +17,7 @@
 # png2vircon,   wav2vircon,   packrom,   and   ffmpeg   for   the   music
 # (assets/music/*.m4a).
 #
-DEMO          = rimrunner
+DEMO          = V32Racer
 LUA_COMPILER  = v32lua
 V32OPT        = v32opt
 FFMPEG        = ffmpeg
@@ -131,10 +131,11 @@ stats:
 clean:
 	@if [ -f obj/.transient-assets ]; then while IFS= read -r f; do rm -f "$$f"; done < obj/.transient-assets; fi
 	rm -rf bin obj Make.* *.xml assets/*.vtex assets/*.vsnd assets/*.wav assets/*.png
+	rm -f ../V32Racer-project.zip
 
 # Remove everything clean does, plus the assets unzipped from assets/*.zip
 mrproper: clean
 	rm -f assets/*.png assets/*.wav
 
 archive: clean
-	@zip -r ../rimrunner-project.zip *
+	@zip -r ../V32Racer-project.zip *
