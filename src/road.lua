@@ -206,7 +206,12 @@ function Road.render(pos, px, roll)
     -- and DOWN the slope by sin(bank), so the view must follow it.
     local bankC  = Track.bank_at(pos + PLAYER_Z)
     local camX   = px * ROAD_HALF * math.cos(bankC)
-    local camY   = CAM_H + Track.hill_at(pos + PLAYER_Z) - px * ROAD_HALF * math.sin(bankC)
+    -- (the drop is capped: on a very steep bank the eye would otherwise sink
+    -- below the road's centreline and the road would project above the horizon)
+    local drop   = px * ROAD_HALF * math.sin(bankC)
+    if drop > CAM_H * 0.50 then drop = CAM_H * 0.50 end
+    if drop < -CAM_H * 0.50 then drop = -CAM_H * 0.50 end
+    local camY   = CAM_H + Track.hill_at(pos + PLAYER_Z) - drop
     -- unrolled rows below this are off the rolled screen: not worth a draw
     local ylim   = CAR_Y + (SCREEN_H - CAR_Y) * cosR + 330 * asinR + P
 

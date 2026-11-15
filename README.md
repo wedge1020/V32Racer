@@ -125,3 +125,9 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 
 * Speeds raised ~45% (`MAX_SPEED` 280, `BOOST_SPEED` 380; accel/brake/coast scaled to match; km/h readout rescaled so it still shows ~330 at top speed).  All the numbers are in `src/constants.lua`.
 * `Hud.speedlines(sp, boosting)`: anime-style streaks radiating from the vanishing point, up to 20 draws, appearing above 70% of top speed and at full strength with a boost.  Tune `SL_N`, the radius/length and the alpha (`0x90FFFFFF`) in `src/hud.lua`.
+
+## v0.6 notes
+
+* Boost pads: speed lines go to 32 streaks, thicker/longer/brighter, with an extra-long burst for the first ~28 frames.
+* Steep banks (SKYLOOP): camera drop on the bank is capped (the road no longer projects above the horizon), bank is clamped to +-0.85 rad, boost no longer scales centrifugal push, and steep banks have a wall on both edges.
+* Rivals: top speeds raised (about 88-97% of MAX_SPEED on course 0, up to ~104% on SKYLOOP) and a stronger catch-up when left behind.

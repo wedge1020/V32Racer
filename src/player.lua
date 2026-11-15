@@ -171,7 +171,9 @@ function Player.update(dt, drive)
     px = px + sg * dt
 
     -- Centrifugal push to the outside of the curve; leaning into it grips.
-    local cf = curve * sp * sp * CENTRIFUGAL
+    local spc = sp
+    if spc > 1.0 then spc = 1.0 end   -- boost must not fling the craft off
+    local cf = curve * spc * spc * CENTRIFUGAL
     if PL_LEAN_IN * curve > 0 then
         cf = cf * (1 - LEAN_GRIP)
     elseif PL_LEAN_IN * curve < 0 then
@@ -189,14 +191,17 @@ function Player.update(dt, drive)
     pull = pull + math.sin(PL_LEAN) * BANK_PULL * 0.45 * math.min(sp, 1)
     px = px + pull * dt
 
-    -- Rail along the low edge of a steeply banked road.
+    -- Walls along BOTH edges of a steeply banked road (low side: the craft
+    -- slides into it; high side: centrifugal force pins it there).
     PL_RAIL = 0
-    if bank > 0.42 and px > 1.04 then
-        px = 1.04; PL_RAIL = 1
-        if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
-    elseif bank < -0.42 and px < -1.04 then
-        px = -1.04; PL_RAIL = 1
-        if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
+    if bank > 0.42 or bank < -0.42 then
+        if px > 1.04 then
+            px = 1.04; PL_RAIL = 1
+            if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
+        elseif px < -1.04 then
+            px = -1.04; PL_RAIL = 1
+            if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
+        end
     end
     if px > MAX_PX then px = MAX_PX end
     if px < -MAX_PX then px = -MAX_PX end

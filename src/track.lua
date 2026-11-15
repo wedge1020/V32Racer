@@ -373,6 +373,10 @@ function Track.load(c)
     end
     TRK_LEN = TRK_N * SEG_LEN
     Track.smooth_bank(5, 2)
+    for i = 0, TRK_N - 1 do
+        if TRK_BANK[i] > 0.85 then TRK_BANK[i] = 0.85 end
+        if TRK_BANK[i] < -0.85 then TRK_BANK[i] = -0.85 end
+    end
 end
 
 -- Low-pass the road's bank (a circular moving average, `rad` segments each

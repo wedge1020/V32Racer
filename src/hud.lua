@@ -177,7 +177,7 @@ end
 -- sliding outward faster the faster you go.  They avoid the bottom sector
 -- (road and craft).  One draw each; none below 70% of top speed.
 -- ----------------------------------------------------------------------------
-local SL_N = 20
+local SL_N = 32
 SL_COS = {}
 SL_SIN = {}
 SL_ANG = {}
@@ -198,23 +198,37 @@ end
 
 function Hud.speedlines(sp, boosting)
     if sp < 0.70 and boosting == 0 then return end
-    local cnt = math.floor((sp - 0.70) / 0.30 * SL_N + 0.5)
-    if boosting == 1 then cnt = SL_N end
-    if cnt > SL_N then cnt = SL_N end
+    local cnt = math.floor((sp - 0.70) / 0.30 * 20 + 0.5)
+    if cnt > 20 then cnt = 20 end
     local rate = 0.040 + sp * 0.050
-    if boosting == 1 then rate = 0.120 end
+    local thick = 0.20
+    local lenk = 1.0
+    local col = 0x90FFFFFF
+    if boosting == 1 then
+        -- boost: every streak, thicker, longer, brighter, faster; the first
+        -- moments after a pad are a full burst
+        cnt = SL_N
+        rate = 0.170
+        thick = 0.34
+        lenk = 1.7
+        col = 0xE0FFFFFF
+        if PL_BOOST > BOOST_FRAMES - 28 then
+            lenk = 2.4
+            thick = 0.46
+        end
+    end
     local tt = (system.frames() * rate) % 1.0
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
-    ioports.gpu.multiply = 0x90FFFFFF
-    ioports.gpu.scaleY = 0.20
+    ioports.gpu.multiply = col
+    ioports.gpu.scaleY = thick
     for i = 1, cnt do
         local u = (tt + SL_PH[i]) % 1.0
-        local r = 190 + u * u * 260
-        local len = 14 + u * 110
+        local r = 170 + u * u * 280
+        local len = (14 + u * 110) * lenk
         local x = HALF_W + SL_COS[i] * r
         local y = 150 + SL_SIN[i] * r
-        if x > -40 and x < 680 and y > -40 and y < 400 then
+        if x > -60 and x < 700 and y > -60 and y < 420 then
             ioports.gpu.x = x
             ioports.gpu.y = y
             ioports.gpu.scaleX = len / 8

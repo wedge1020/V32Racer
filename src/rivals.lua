@@ -62,7 +62,7 @@ function Rivals.reset(course)
         RIV_X[i]    = col * 0.9 - 0.45
         RIV_LANE[i] = RIV_X[i]
         RIV_V[i]    = 0
-        RIV_TOP[i]  = MAX_SPEED * (skill - 0.12 + i * 0.020)
+        RIV_TOP[i]  = MAX_SPEED * (skill - 0.02 + i * 0.015)
         RIV_BUMP[i] = 0
     end
 end
@@ -89,8 +89,8 @@ function Rivals.update(dt, pz, px, racing)
             local gap = z - pz
             if gap > 14000 then
                 target = target * 0.90
-            elseif gap < -7000 then
-                target = target * 1.07
+            elseif gap < -4000 then
+                target = target * 1.12
             end
             -- keep clear of whoever is just ahead in the same lane
             if (i + system.frames()) % 3 == 0 then
