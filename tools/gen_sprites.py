@@ -482,6 +482,7 @@ def d_logo(w, h):
         yy = 14 + k * 14
         d.rectangle([4, yy, 80 + (k % 3) * 30, yy + 2], fill=(130, 220, 255, 200))
         d.rectangle([w - 80 - (k % 3) * 30, yy + 6, w - 4, yy + 8], fill=(255, 150, 200, 200))
+    d.line([(tx + 10, ty + 16), (tx + (bb[2] - bb[0]) - 20, ty + 16)], fill=(255, 255, 255, 190), width=3)   # behind the letters
     d.text((tx + 5, ty + 6), txt, font=f_, fill=INK + (255,), stroke_width=sw, stroke_fill=INK + (255,))
     d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=sw, stroke_fill=INK + (255,))
     d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=3, stroke_fill=(255, 255, 255))
@@ -496,7 +497,6 @@ def d_logo(w, h):
         for x in range(w): gp[x, y] = col
     im.paste(grad, (0, 0), mask)
     d = ImageDraw.Draw(im)
-    d.line([(tx + 10, ty + 16), (tx + (bb[2] - bb[0]) - 20, ty + 16)], fill=(255, 255, 255, 190), width=3)
     return im
 
 def d_bar(c0, c1):              # horizontal gradient strip (HUD bars)

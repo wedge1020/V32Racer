@@ -41,7 +41,7 @@ RV_E   = {}            -- emote kind
 RV_ET  = {}            -- emote timer
 
 -- Difficulty (0 EASY .. 3 CHALLENGING).  EASY is the original behaviour.
-DIFFICULTY = 0
+DIFFICULTY = 1        -- MEDIUM by default
 DIFF_NAME = {}
 DIFF_NAME[0] = "EASY"
 DIFF_NAME[1] = "MEDIUM"

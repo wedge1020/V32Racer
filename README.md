@@ -88,7 +88,7 @@ v32lua has no garbage collector, and in the version this was built with
 `print(x, y, number)` allocates a new string on every call, so a HUD that
 prints numbers runs out of memory after a few minutes.  All HUD numbers are
 therefore printed from a table of strings built once (`Hud.num`).  The
-one-line compiler fix is in print-no-alloc.patch (src/intrinsics/print.c
+one-line compiler fix (src/intrinsics/print.c, already applied upstream
 should call `__builtin_tostring_scratch_a`).  Never build strings with `..`
 per frame in this game.
 
@@ -159,7 +159,7 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 ## v0.10
 
 - Title is now **V32Racer** (logo, memory-card title, header). Project/file names are unchanged.
-- **Difficulty**: EASY / MEDIUM / HARD / CHALLENGING, chosen with LEFT/RIGHT on the course
+- **Difficulty** (MEDIUM by default): EASY / MEDIUM / HARD / CHALLENGING, chosen with LEFT/RIGHT on the course
   select screen and saved to the memory card (slot 5). EASY is the previous rival behaviour.
   Higher levels raise rival pace, make them lose less speed in corners, catch up harder and
   lift off less when far ahead, accelerate faster, and from HARD up slide across to block

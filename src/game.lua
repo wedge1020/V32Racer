@@ -46,7 +46,7 @@ function Game.save_settings()
     memcard.save(AU_SFX_VOL, MC_SFX_VOL)
     memcard.save(ROT_SIGN, MC_ROT_SIGN)
     memcard.save(RD_QUALITY, MC_QUALITY)
-    memcard.save(DIFFICULTY, MC_DIFF)
+    memcard.save(DIFFICULTY + 1, MC_DIFF)      -- stored +1 so an empty slot (0) means 'unset'
     memcard.save(MC_FLAG_VALUE, MC_FLAG)
     memcard.title("V32Racer")
 end
@@ -72,7 +72,7 @@ function Game.load_settings()
         return
     end
     local d = memcard.load(MC_DIFF)
-    if d ~= nil and d >= 0 and d <= 3 then Rivals.set_difficulty(d) end
+    if d ~= nil and d >= 1 and d <= 4 then Rivals.set_difficulty(d - 1) end
     AU_MUSIC_VOL = memcard.load(MC_MUSIC_VOL)
     AU_SFX_VOL = memcard.load(MC_SFX_VOL)
     local rs = memcard.load(MC_ROT_SIGN)
