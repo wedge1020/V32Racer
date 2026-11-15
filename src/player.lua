@@ -88,12 +88,12 @@ function Player.check_track(z0, z1)
                 local pl = math.floor(pp / 64)
                 local pr = pp % 64
                 if pl > 0 then
-                    local ox = -(PROP_OFF[pl] + (seg * 13 % 5) * 0.20)
+                    local ox = -(PROP_OFF[pl] + (seg * 13 % 5) * PROP_JS[pl])
                     local hw = PROP_K[pl] * REGION_W[PROP_REGION[pl]] * 0.5 / ROAD_HALF * 0.55
                     if math.abs(PL_X - ox) < hw + 0.16 then Player.crash(1) end
                 end
                 if pr > 0 and PL_CRASH <= 0 then
-                    local ox = PROP_OFF[pr] + (seg * 7 % 5) * 0.20
+                    local ox = PROP_OFF[pr] + (seg * 7 % 5) * PROP_JS[pr]
                     local hw = PROP_K[pr] * REGION_W[PROP_REGION[pr]] * 0.5 / ROAD_HALF * 0.55
                     if math.abs(PL_X - ox) < hw + 0.16 then Player.crash(-1) end
                 end

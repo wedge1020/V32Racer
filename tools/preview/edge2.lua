@@ -7,6 +7,7 @@ local NS = tonumber(arg[3]) or 10
 local pre = arg[4] or "/tmp/s"
 init(); M.step(1,4); M.step(2); GM_SEL = course; Game.attract_reset(course); M.step(1,5)
 M.step(60*3+10, nil, {[5]=true})
+if arg[5] then Road.set_quality(tonumber(arg[5])) end
 for i = 1, NS do
   for _ = 1, 330 do
     local h = {[5]=true}

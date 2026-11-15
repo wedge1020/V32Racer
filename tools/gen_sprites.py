@@ -902,6 +902,14 @@ def d_windmill(w, h):
     c.rect(w * 0.44, h * 0.72, w * 0.56, h, (150, 96, 70), 2)                      # door
     c.rect(w * 0.45, h * 0.50, w * 0.55, h * 0.60, (130, 190, 230), 2)             # window
     c.poly([(w * 0.34, h * 0.38), (hx, h * 0.18), (w * 0.66, h * 0.38)], (214, 70, 66))
+    c.ell(hx - 5, hy - 5, hx + 5, hy + 5, (214, 70, 66)); c.ell(hx - 2, hy - 2, hx + 2, hy + 2, (255, 214, 120))
+    return c.finish()
+
+def d_sails(w, h):
+    """The windmill's four sails alone, hub at the centre of the sprite, so the
+    road renderer can spin them (a rotozoom about the hub)."""
+    c = Canvas(w, h)
+    hx, hy = w * 0.5, h * 0.5
     for k in range(4):                                                             # four sails
         a = math.radians(28 + k * 90)
         ux, uy = math.cos(a), math.sin(a)
@@ -1121,6 +1129,7 @@ ITEMS = [
     ("HAYBALE",       64,   56,  32,          54,          anime(d_haybale, 2, 5)),
     ("FENCE",         96,   48,  48,          46,          anime(d_fence, 2, 6)),
     ("SUNFLOWER",     56,   96,  28,          94,          anime(d_sunflower, 2, 5)),
+    ("SAILS",         96,   96,  48,          48,          anime(d_sails, 2, 5)),
 ]
 
 # Second sheet (assets/rimrunner_bg.png): everything drawn only by the

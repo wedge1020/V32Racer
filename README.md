@@ -209,3 +209,10 @@ difficulties) and the draw-log preview only.
 - **Road slicing at the edges.** Neighbouring road bands now overlap by the real sideways drift plus the twist between them (`du*tan(tilt)` + half-width * tilt step) instead of a flat cap of 10 px. Measured with `tools/preview/edge2.lua`: worst case fell from ~3,400 stray pixels to ~300. Thin residual gaps may still show on the sharpest banks.
 - **Track minimap** above the BANK gauge: outline integrated from the course curvature (closed and fitted automatically), you in yellow/red, rivals in their own colours. `MM_PTS` in `src/hud.lua` (28) is the draw-count knob.
 - New tools: `tools/preview/edge.lua`, `edge2.lua` (pin the craft to one side of the road and dump frames for gap analysis).
+
+## v0.12.1
+
+- **Road gaps while boosting:** the auto quality governor drops to coarser road bands when the frame rate dips (it does so during a boost), and coarse bands gapped badly at the sides. Band overlap is now doubled; measured with `edge2.lua` (new 5th argument = quality 0..2) the worst low-quality case fell from ~690 to ~17 stray pixels.
+- **MOO MEADOWS:** cows, calves, hay, sunflowers, barns and windmills scatter up to ~3 road half-widths from the road (`PROP_JS` in `src/track.lua`); fences still hug it.
+- **Spinning windmills:** the sails are their own sprite (`SAILS`), drawn at the hub with a per-windmill rate (`Road.sails`). One extra draw per visible windmill.
+- Minimap: bigger white-ringed player dot, dark-ringed rival dots.

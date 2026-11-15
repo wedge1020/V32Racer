@@ -266,6 +266,24 @@ function Road.fog(vbot)
     end
 end
 
+-- Spin a windmill's sails.  (x, y) is where the tower's foot was drawn, sc its
+-- scale; the hub sits SAILS_HUB sprite-pixels straight up from there (in the
+-- world's rolled frame).  Each windmill turns at its own rate, picked from its
+-- segment number, so a row of them never turns in step.
+SAILS_HUB = 98.8
+function Road.sails(x, y, sc, sinR, cosR, roll, idx, side)
+    local d = SAILS_HUB * sc
+    local rate = 0.012 + ((idx * 3 + side * 2) % 7) * 0.011
+    ioports.gpu.region = REGION_SAILS
+    ioports.gpu.scaleX = sc
+    ioports.gpu.scaleY = sc
+    ioports.gpu.x = x - d * sinR
+    ioports.gpu.y = y - d * cosR
+    ioports.gpu.angle = ROT_SIGN * (-roll + (system.frames() * rate + idx * 0.7) % 6.2831853)
+    ioports.gpu.draw("rotozoom")
+    ioports.gpu.angle = -ROT_SIGN * roll
+end
+
 -- ----------------------------------------------------------------------------
 -- The road itself.
 --   pos   distance of the CAMERA along the track (units); the car is
@@ -428,7 +446,7 @@ function Road.render(pos, px, roll)
                     -- (worst when the craft is far to one side: du is large then).
                     local cc = math.cos(ca)
                     local ss = math.sin(ca)
-                    local ov = du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc) + cw * 1.12 * dab
+                    local ov = (du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc) + cw * 1.12 * dab) * 2.0
                     if ov > 96 then ov = 96 end
 
                     -- screen-space extent of the band, to skip bands that lie
@@ -524,7 +542,7 @@ function Road.render(pos, px, roll)
             ioports.gpu.angle = -rs * roll
             ioports.gpu.multiply = 0xFFFFFFFF
             if pl > 0 then
-                local off = -(PROP_OFF[pl] + (idx * 13 % 5) * 0.20) * wN
+                local off = -(PROP_OFF[pl] + (idx * 13 % 5) * PROP_JS[pl]) * wN
                 local px0 = bx + off * cosR
                 if px0 > -90 - 0.5 * RD_PROP_W[pl] * PROP_K[pl] * wN / ROAD_HALF then
                     local sc = PROP_K[pl] * wN / ROAD_HALF
@@ -534,10 +552,11 @@ function Road.render(pos, px, roll)
                     ioports.gpu.x = px0
                     ioports.gpu.y = by - off * sinR
                     ioports.gpu.draw("rotozoom")
+                    if pl == PROP_WINDMILL then Road.sails(px0, by - off * sinR, sc, sinR, cosR, roll, idx, 1) end
                 end
             end
             if pr > 0 then
-                local off = (PROP_OFF[pr] + (idx * 7 % 5) * 0.20) * wN
+                local off = (PROP_OFF[pr] + (idx * 7 % 5) * PROP_JS[pr]) * wN
                 local px0 = bx + off * cosR
                 if px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * PROP_K[pr] * wN / ROAD_HALF then
                     local sc = PROP_K[pr] * wN / ROAD_HALF
@@ -547,6 +566,7 @@ function Road.render(pos, px, roll)
                     ioports.gpu.x = px0
                     ioports.gpu.y = by - off * sinR
                     ioports.gpu.draw("rotozoom")
+                    if pr == PROP_WINDMILL then Road.sails(px0, by - off * sinR, sc, sinR, cosR, roll, idx, 2) end
                 end
             end
             ioports.gpu.region = REGION_SOLID

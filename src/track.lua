@@ -89,6 +89,7 @@ COURSE_BLURB[5] = "HARD  - deep space, barrel rolls"
 COURSE_BLURB[6] = "EASY  - cows, hay and gentle hills"
 
 PROP_OFF = {}          -- lateral distance (half-road units) a prop of each kind stands at
+PROP_JS  = {}          -- extra scatter: each segment pushes a prop out by 0..4 * PROP_JS[kind]
 
 function Track.init()
     for i = 0, MAX_SEGS - 1 do
@@ -100,7 +101,13 @@ function Track.init()
     end
     for k = 1, PROP_COUNT do
         PROP_OFF[k] = 1.30 + (PROP_K[k] * REGION_W[PROP_REGION[k]]) * 0.5 / ROAD_HALF
+        PROP_JS[k]  = 0.20
     end
+    -- MOO MEADOWS: the animals and farm buildings wander well away from the
+    -- road (fences stay put, hugging it)
+    PROP_JS[PROP_COW_A] = 0.60; PROP_JS[PROP_COW_B] = 0.60; PROP_JS[PROP_CALF] = 0.60
+    PROP_JS[PROP_HAYBALE] = 0.45; PROP_JS[PROP_SUNFLOWER] = 0.40
+    PROP_JS[PROP_BARN] = 0.40; PROP_JS[PROP_WINDMILL] = 0.40
 end
 
 function Track.reset()

@@ -214,11 +214,13 @@ function Hud.minimap(cx, cy)
     -- rivals (their own colours), then the player on top
     for i = 0, RIVAL_COUNT - 1 do
         Hud.mm_pos(RIV_Z[i], cx, cy)
-        Hud.mm_dot(MM_PX, MM_PY, 0.4, rgba(RIV_R[i], RIV_G[i], RIV_B[i]))
+        Hud.mm_dot(MM_PX, MM_PY, 0.55, rgba(40, 30, 60))
+        Hud.mm_dot(MM_PX, MM_PY, 0.38, rgba(RIV_R[i], RIV_G[i], RIV_B[i]))
     end
     Hud.mm_pos(PL_Z, cx, cy)
-    Hud.mm_dot(MM_PX, MM_PY, 0.75, rgba(255, 240, 120))
-    Hud.mm_dot(MM_PX, MM_PY, 0.45, rgba(255, 60, 60))
+    Hud.mm_dot(MM_PX, MM_PY, 1.00, rgba(255, 255, 255))
+    Hud.mm_dot(MM_PX, MM_PY, 0.70, rgba(255, 220, 40))
+    Hud.mm_dot(MM_PX, MM_PY, 0.34, rgba(255, 50, 50))
     ioports.gpu.multiply = 0xFFFFFFFF
 end
 
