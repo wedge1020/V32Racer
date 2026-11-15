@@ -59,6 +59,7 @@
 --#include "src/constants.lua"
 --#include "src/regions.lua"
 --#include "src/regions_gen.lua"
+--#include "src/minimap_gen.lua"
 --#include "src/track.lua"
 --#include "src/road.lua"
 --#include "src/rivals.lua"

@@ -216,3 +216,12 @@ difficulties) and the draw-log preview only.
 - **MOO MEADOWS:** cows, calves, hay, sunflowers, barns and windmills scatter up to ~3 road half-widths from the road (`PROP_JS` in `src/track.lua`); fences still hug it.
 - **Spinning windmills:** the sails are their own sprite (`SAILS`), drawn at the hub with a per-windmill rate (`Road.sails`). One extra draw per visible windmill.
 - Minimap: bigger white-ringed player dot, dark-ringed rival dots.
+
+## v0.12.2
+
+- **Sprite sheet changed: delete `assets/rimrunner_sprites.png`** (or `make mrproper`) before building. The Makefile only unzips the PNG when it is missing, so a stale sheet from an earlier version shows the old windmill (sails baked in) and a blank `SAILS` region, i.e. windmills that never turn. `assets/rimrunner_sprites.png.zip` is the current sheet.
+- **Minimap:** outlines are now baked per course (`src/minimap_gen.lua`, made by `tools/gen_minimap.py` from `tools/preview/dumpcurve.lua`): closed, never self-crossing, schematic. Rivals are dots in their own colours; the player is a white-ringed yellow/red dot. (The dots had come out black: a colour passed to a function as an argument loses its bits in v32lua, so every `rgba()` is now assigned to `ioports.gpu.multiply` where it is made.)
+- **Road gaps:** band overlap now goes toward the near side only (the nearer band paints over it) instead of both ways, so it no longer eats the far segment's stripe colours.
+- **Horizon:** the backdrop window is 820 px (was 704) so a hard roll cannot swing its end into view.
+- **Title/haze band:** the haze layer's bottom edge is interpolated between segments; it used to jump back a segment every time the camera crossed a segment boundary, which flickered.
+- **Audio:** whoosh gain 0.55 -> 0.34, new `AU_ENGINE_GAIN` 0.70 (player and rival engines), default music volume 0.55 -> 0.65 (a saved volume on the memory card wins; use the options screen).

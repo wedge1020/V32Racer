@@ -9,8 +9,9 @@
 
 Audio = {}
 
-AU_MUSIC_VOL = 0.55
+AU_MUSIC_VOL = 0.65
 AU_SFX_VOL   = 0.80
+AU_ENGINE_GAIN = 0.70      -- scales the player's and the rivals' engines
 AU_TRACK     = -1
 AU_ENGINE_ON = 0
 
@@ -74,7 +75,7 @@ function Audio.engine_update(sp)
     if AU_ENGINE_ON == 0 then return end
     ioports.spu.channel = CH_ENGINE
     ioports.spu.chanspeed = 0.50 + sp * 1.35
-    ioports.spu.chanvolume = (0.18 + sp * 0.22) * AU_SFX_VOL
+    ioports.spu.chanvolume = (0.18 + sp * 0.22) * AU_SFX_VOL * AU_ENGINE_GAIN
 end
 
 function Audio.engine_pause()
@@ -110,13 +111,13 @@ function Audio.rival_update(pz, pv)
     end
     ioports.spu.channel = CH_RIVAL
     ioports.spu.chanspeed = spd
-    ioports.spu.chanvolume = vol * AU_SFX_VOL
+    ioports.spu.chanvolume = vol * AU_SFX_VOL * AU_ENGINE_GAIN
 end
 
 -- A roadside prop whips past (rate-limited).  AU_WHOOSH_GAIN is the one knob
 -- for how loud the fly-by sits in the mix (1.0 = the level it had in v0.10).
 AU_FLY_LAST = -100
-AU_WHOOSH_GAIN = 0.55
+AU_WHOOSH_GAIN = 0.34
 function Audio.whoosh(loud)
     local f = system.frames()
     if f - AU_FLY_LAST < 9 then return end

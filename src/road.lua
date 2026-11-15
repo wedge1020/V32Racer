@@ -216,11 +216,12 @@ function Road.draw_background()
 
     if TH_DR_N > 0 then Road.draw_drifters(0) end
 
-    -- Backdrop: a 704 px window of the 1024 px strip, scrolled; when the
+    -- Backdrop: an 820 px window (a hard roll swings the corners of the screen out to ~365 px from the centre) of the 1024 px strip, scrolled; when the
     -- window runs off the end of the strip the rest comes from its start.
     local by0 = REGION_SY[TH_BACKDROP]
     local off = math.floor(RD_SCROLL) % 1024
-    local w1 = 704
+    local BGW = 820
+    local w1 = BGW
     if off + w1 > 1024 then w1 = 1024 - off end
     ioports.gpu.region = REGION_BGWIN
     ioports.gpu.scaleX = 1
@@ -228,12 +229,12 @@ function Road.draw_background()
     ioports.gpu.angle = -rs * RD_ROLL
     ioports.gpu.multiply = 0xFFFFFFFF
     sv = hy + 6 - RD_PV
-    local su = -352
+    local su = -BGW / 2
     for k = 0, 1 do
         if k == 1 then
-            w1 = 704 - w1
+            w1 = BGW - w1
             off = 0
-            su = su + 704 - w1
+            su = su + BGW - w1
         end
         if w1 > 0 then
             ioports.gpu.minX = off
@@ -448,6 +449,11 @@ function Road.render(pos, px, roll)
                     local ss = math.sin(ca)
                     local ov = (du * (ss < 0 and -ss or ss) / (cc < 0.3 and 0.3 or cc) + cw * 1.12 * dab) * 2.0
                     if ov > 96 then ov = 96 end
+                    -- Overlap toward the NEAR side only: the nearer band is drawn
+                    -- later and paints over it, so the overlap closes the seam
+                    -- without eating into the farther segment's stripe colour.
+                    cx = cx + ov * 0.5 * sinR
+                    cy = cy + ov * 0.5 * cosR
 
                     -- screen-space extent of the band, to skip bands that lie
                     -- wholly off screen (they would still cost fill)
@@ -629,7 +635,9 @@ function Road.render(pos, px, roll)
 
         -- Haze layers
         if n == fog1 or n == fog2 then
-            Road.fog(vN)
+            -- (interpolated by pct: the bare edge row jumps back a segment every
+            -- time the camera crosses a boundary, which made the haze band flicker)
+            Road.fog(vN + (pV - vN) * pct)
             ioports.gpu.region = REGION_SOLID
         end
 

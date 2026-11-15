@@ -89,83 +89,31 @@ end
 
 
 -- ----------------------------------------------------------------------------
--- Track minimap.  The outline is integrated from TRK_CURVE (heading += curve),
--- forced to close, fitted into a box and kept as MM_PTS points; it is rebuilt
--- once per Track.load.  Per frame it costs MM_PTS line draws plus one dot per
--- craft, so MM_PTS is the knob if the GPU budget gets tight.
+-- Track minimap: a baked outline per course, one line draw per point plus a
+-- few draws per craft.
 -- ----------------------------------------------------------------------------
-MM_PTS    = 28
-MM_W      = 76            -- drawing box inside the panel
-MM_H      = 54
+MM_PTS    = MM_NPTS       -- points per outline (src/minimap_gen.lua); draw calls = MM_PTS + dots
 MM_SERIAL = -1
 MM_X = {}
 MM_Y = {}
+MM_PX = 0
+MM_PY = 0
 
+-- The outlines are baked (tools/gen_minimap.py): the courses are made from
+-- curvature only, so integrating it live gave loops that cross themselves.
 function Hud.minimap_build()
-    local N = TRK_N
-    if N < 8 then return end
-    local sum = 0
-    local sabs = 0
-    for i = 0, N - 1 do
-        local c = TRK_CURVE[i]
-        sum = sum + c
-        sabs = sabs + (c < 0 and -c or c)
-    end
-    local base = sum < 0 and -sum or sum
-    if base < sabs * 0.5 then base = sabs * 0.5 end
-    if base < 0.001 then base = 1 end
-    local K = 6.2831853 / base
-    -- integrate at PTS*4 resolution (every step is N/(PTS*4) segments long)
-    local steps = MM_PTS * 4
-    local h = 0
-    local x = 0
-    local y = 0
-    local RX = {}
-    local RY = {}
-    local per = N / steps
-    for s = 0, steps - 1 do
-        RX[s] = x
-        RY[s] = y
-        local c = 0
-        local i0 = math.floor(s * per)
-        local i1 = math.floor((s + 1) * per) - 1
-        for i = i0, i1 do c = c + TRK_CURVE[i] end
-        h = h + c * K * 0.5
-        x = x + math.cos(h)
-        y = y + math.sin(h)
-        h = h + c * K * 0.5
-    end
-    -- close the loop: spread the end-point error over the whole lap
-    local minx = 1e9
-    local maxx = -1e9
-    local miny = 1e9
-    local maxy = -1e9
-    for s = 0, steps - 1 do
-        RX[s] = RX[s] - x * s / steps
-        RY[s] = RY[s] - y * s / steps
-        if RX[s] < minx then minx = RX[s] end
-        if RX[s] > maxx then maxx = RX[s] end
-        if RY[s] < miny then miny = RY[s] end
-        if RY[s] > maxy then maxy = RY[s] end
-    end
-    local w = maxx - minx
-    local hh = maxy - miny
-    if w < 1 then w = 1 end
-    if hh < 1 then hh = 1 end
-    local sc = MM_W / w
-    if MM_H / hh < sc then sc = MM_H / hh end
-    local ox = -(minx + maxx) * 0.5 * sc
-    local oy = -(miny + maxy) * 0.5 * sc
+    local d = MM_DATA[TRK_COURSE]
     for j = 0, MM_PTS - 1 do
-        MM_X[j] = RX[j * 4] * sc + ox
-        MM_Y[j] = RY[j * 4] * sc + oy
+        MM_X[j] = d[j * 2 + 1]
+        MM_Y[j] = d[j * 2 + 2]
     end
     MM_SERIAL = TRK_SERIAL
 end
 
--- one solid-colour dot / line piece, centred on screen x, y
-function Hud.mm_dot(x, y, size, col)
-    ioports.gpu.multiply = col
+-- one dot centred on screen x, y, in the multiply colour the caller has set.
+-- (The colour must be assigned to ioports.gpu.multiply right where rgba() is
+-- called: passed through a function argument it came out black.)
+function Hud.mm_dot(x, y, size)
     ioports.gpu.scaleX = size
     ioports.gpu.scaleY = size
     ioports.gpu.angle = 0
@@ -210,17 +158,23 @@ function Hud.minimap(cx, cy)
         ioports.gpu.draw("rotozoom")
     end
     -- start/finish tick
-    Hud.mm_dot(cx + MM_X[0], cy + MM_Y[0], 0.5, rgba(255, 255, 255))
+    ioports.gpu.multiply = rgba(255, 255, 255)
+    Hud.mm_dot(cx + MM_X[0], cy + MM_Y[0], 0.5)
     -- rivals (their own colours), then the player on top
     for i = 0, RIVAL_COUNT - 1 do
         Hud.mm_pos(RIV_Z[i], cx, cy)
-        Hud.mm_dot(MM_PX, MM_PY, 0.55, rgba(40, 30, 60))
-        Hud.mm_dot(MM_PX, MM_PY, 0.38, rgba(RIV_R[i], RIV_G[i], RIV_B[i]))
+        ioports.gpu.multiply = rgba(20, 14, 36)
+        Hud.mm_dot(MM_PX, MM_PY, 0.62)
+        ioports.gpu.multiply = rgba(RIV_R[i], RIV_G[i], RIV_B[i])
+        Hud.mm_dot(MM_PX, MM_PY, 0.42)
     end
     Hud.mm_pos(PL_Z, cx, cy)
-    Hud.mm_dot(MM_PX, MM_PY, 1.00, rgba(255, 255, 255))
-    Hud.mm_dot(MM_PX, MM_PY, 0.70, rgba(255, 220, 40))
-    Hud.mm_dot(MM_PX, MM_PY, 0.34, rgba(255, 50, 50))
+    ioports.gpu.multiply = rgba(255, 255, 255)
+    Hud.mm_dot(MM_PX, MM_PY, 1.00)
+    ioports.gpu.multiply = rgba(255, 220, 40)
+    Hud.mm_dot(MM_PX, MM_PY, 0.70)
+    ioports.gpu.multiply = rgba(255, 50, 50)
+    Hud.mm_dot(MM_PX, MM_PY, 0.34)
     ioports.gpu.multiply = 0xFFFFFFFF
 end
 

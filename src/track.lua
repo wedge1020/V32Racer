@@ -29,6 +29,7 @@ TRK_S     = 1          -- section length scale (LEN_SCALE) for the course being 
 TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi, camera follows it fully)
 TRK_PROP  = {}
 TRK_N     = 0          -- segments in the loaded course
+TRK_COURSE = 0         -- course number last loaded
 TRK_SERIAL = 0         -- bumped by every Track.load (the HUD minimap rebuilds on change)
 TRK_LEN   = 0          -- TRK_N * SEG_LEN
 TRK_Y     = 0          -- builder: current road height
@@ -674,6 +675,7 @@ end
 
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
 function Track.load(c)
+    TRK_COURSE = c
     Track.reset()
     TRK_COURSE = c
     TRK_S = LEN_SCALE
