@@ -3,13 +3,15 @@
 --
 -- Top-level state machine and the per-frame update / draw.
 --
---   TITLE      attract mode: the camera drives course 1 by itself
+--   TITLE      attract mode: the camera drives course 1 by itself; a menu on top
+--              (PLAY / LANGUAGE / DIFFICULTY / SETTINGS)
 --   SELECT     pick a course; the road behind it is that course
 --   COUNTDOWN  grid, 3-2-1-GO
 --   RACE       three laps against seven rivals
 --   FINISH     the craft coasts; results panel
 --
--- Pause (START) can open over COUNTDOWN / RACE / FINISH.
+-- Pause (START) can open over COUNTDOWN / RACE / FINISH.  The same panel is the
+-- SETTINGS screen of the title menu (GM_SETFROM = 1: no QUIT row, BACK for RESUME).
 -- ============================================================================
 
 Game = {}
@@ -38,14 +40,28 @@ SEL_ARROW_X = 34          -- ">" marker
 SEL_TXT_X  = 56           -- name / description left edge
 SEL_NAME_DY = 2           -- name line top, from box top (just inside the 2 px highlight border)
 SEL_DESC_DY = 18          -- description line top, from box top
-SEL_BEST_X = 470          -- "BEST" label; the time follows at +50 (7 chars)
-SEL_BEST_W = 120          -- "BEST " + "M:SS.cc" = 12 chars
-SEL_DIFF_Y = 320          -- difficulty box top
-SEL_DIFF_H = 20
-SEL_DIFF_TY = 322         -- difficulty text top
-SEL_PIP_X  = 440          -- 4 pips, 22 px apart, 17 wide
-SEL_NAME_X = 200          -- difficulty name
-SEL_HELP_Y = 340
+SEL_BEST_X = 455          -- "BEST" label (EN; ES MEJOR, FR RECORD); the time follows one cell after the label
+SEL_BEST_W = 120          -- "BEST " + "M:SS.cc" = 12 chars (EN); up to 13 in ES / FR
+-- The difficulty is chosen on the title screen; the select bar only shows it
+-- (name at SEL_IND_X, then 4 pips 14 px apart, 10 wide, SEL_IND_PIP_W / SEL_IND_PIP_DX)
+SEL_IND_X  = 440          -- difficulty name (up to 11 cells), top-bar text row
+SEL_IND_Y  = 4
+SEL_IND_PIP_X  = 566
+SEL_IND_PIP_Y  = 7        -- pips 7..16
+SEL_IND_PIP_DX = 14
+SEL_IND_PIP_W  = 10
+SEL_HELP_Y = 332          -- help line (rows end at 318; the screen at 359)
+-- Title menu geometry (rows of text; BIOS font cells are 10 x 16)
+TM_ROWS    = 4
+TM_PANEL_X0 = 140
+TM_PANEL_X1 = 499
+TM_Y0      = 200          -- first row's text top
+TM_PITCH   = 26
+TM_CUR_X   = 172          -- ">" cursor
+TM_LABEL_X = 192
+TM_LT_X    = 312          -- "<" before the value
+TM_VAL_X   = 332          -- value (language name / difficulty name, up to 11 cells)
+TM_HINT_Y  = 312
 GM_LOADT    = 0           -- frames until the highlighted course's backdrop is loaded
 SEL_PREVIEW = 1           -- 1 = the select backdrop follows the cursor; 0 = never load on the select
                           -- screen (the old course stays behind it; the race start loads the course)
@@ -57,6 +73,8 @@ GM_LAST     = 0           -- system.frames() at the previous update
 GM_DT       = 1
 GM_PAUSED   = 0
 GM_MENU     = 0           -- highlighted pause-menu row
+GM_SETFROM  = 0           -- 1 = the pause panel was opened from the title (SETTINGS)
+GM_TMENU    = 0           -- highlighted title-menu row
 GM_DEBUG    = 1           -- the CPU / GPU readout (toggled with Y)
 GM_SLOW     = 0           -- frames in this window that took 2+ frames
 GM_HOT      = 0           -- frames in this window that left the GPU under 1.5 screens of budget
@@ -76,6 +94,7 @@ function Game.save_settings()
     memcard.save(ROT_SIGN, MC_ROT_SIGN)
     memcard.save(RD_QUALITY, MC_QUALITY)
     memcard.save(DIFFICULTY + 1, MC_DIFF)      -- stored +1 so an empty slot (0) means 'unset'
+    memcard.save(LANG + 1, MC_LANG)            -- same: 0 = never saved = English
     memcard.save(MC_FLAG_VALUE, MC_FLAG)
     memcard.title("V32Racer")
 end
@@ -102,6 +121,8 @@ function Game.load_settings()
     end
     local d = memcard.load(MC_DIFF)
     if d ~= nil and d >= 1 and d <= 4 then Rivals.set_difficulty(d - 1) end
+    local lg = memcard.load(MC_LANG)
+    if lg ~= nil and lg >= 1 and lg <= LANG_COUNT then LANG = lg - 1 end
     AU_MUSIC_VOL = memcard.load(MC_MUSIC_VOL)
     AU_SFX_VOL = memcard.load(MC_SFX_VOL)
     local rs = memcard.load(MC_ROT_SIGN)
@@ -130,6 +151,8 @@ end
 function Game.enter_title()
     GM_STATE = GS_TITLE
     GM_TIMER = 0
+    GM_TMENU = 0
+    GM_SETFROM = 0
     Game.attract_reset(0)
     Audio.engine_stop()
     Audio.play_music(0)
@@ -217,24 +240,13 @@ function Game.update()
 
     if GM_STATE == GS_TITLE then
         Game.attract_update(dt)
-        if btnp(4) or btnp(5) then
-            Audio.confirm()
-            Game.enter_select()
-        end
+        Game.update_title()
 
     elseif GM_STATE == GS_SELECT then
         if TRK_LOADED >= 0 then Game.attract_update(dt) end      -- (not on half-built arrays)
         local old = GM_SEL
         if btnp(2) then GM_SEL = GM_SEL - 1 end
         if btnp(3) then GM_SEL = GM_SEL + 1 end
-        local od = DIFFICULTY
-        if btnp(0) then Rivals.set_difficulty(DIFFICULTY - 1) end
-        if btnp(1) then Rivals.set_difficulty(DIFFICULTY + 1) end
-        if DIFFICULTY ~= od then
-            Audio.blip()
-            Game.load_bests()
-            Game.save_settings()
-        end
         if GM_SEL < 0 then GM_SEL = COURSE_COUNT - 1 end
         if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
         if GM_SEL ~= old then
@@ -323,14 +335,14 @@ function Game.update_race(dt)
     if ev == 1 then
         Audio.lap()
         if PL_LAP <= RACE_LAPS then
-            Hud.toast("LAP", 90)
+            Hud.toast(T(S_LAP), 90)
         end
     elseif ev == 2 then
         Audio.boost()
-        Hud.toast("BOOST", 60)
+        Hud.toast(T(S_BOOST), 60)
     elseif ev == 3 then
         Audio.crash()
-        Hud.toast("CRASH", 60)
+        Hud.toast(T(S_CRASH), 60)
     elseif ev == 4 then
         Audio.bump()
     elseif ev == 5 then
@@ -343,7 +355,7 @@ function Game.update_race(dt)
     if GM_GOV >= 120 then
         if (GM_SLOW >= 24 or GM_HOT >= 12) and RD_QUALITY < QUALITY_COUNT - 1 then
             Road.set_quality(RD_QUALITY + 1)
-            Hud.toast("AUTO QUALITY", 90)
+            Hud.toast(T(S_AUTOQ), 90)
         end
         GM_SLOW = 0
         GM_HOT = 0
@@ -367,10 +379,82 @@ function Game.finish_race()
 end
 
 -- ----------------------------------------------------------------------------
--- Pause menu
+-- Title menu.  D-pad up/down moves; left/right changes LANGUAGE / DIFFICULTY;
+-- A confirms the row (PLAY, SETTINGS, or cycles the value); START starts from
+-- any row (the old "PRESS START").
 -- ----------------------------------------------------------------------------
+function Game.set_language(l)
+    LANG = (l + LANG_COUNT) % LANG_COUNT
+    Audio.blip()
+    Game.save_settings()
+end
+
+-- d is clamped to 0..3 by Rivals.set_difficulty (which also re-marks the EASY lead-ins)
+function Game.set_difficulty(d)
+    local od = DIFFICULTY
+    Rivals.set_difficulty(d)
+    if DIFFICULTY ~= od then
+        Audio.blip()
+        Game.load_bests()
+        Game.save_settings()
+    end
+end
+
+function Game.update_title()
+    local old = GM_TMENU
+    if btnp(2) then GM_TMENU = GM_TMENU - 1 end
+    if btnp(3) then GM_TMENU = GM_TMENU + 1 end
+    if GM_TMENU < 0 then GM_TMENU = TM_ROWS - 1 end
+    if GM_TMENU >= TM_ROWS then GM_TMENU = 0 end
+    if GM_TMENU ~= old then Audio.blip() end
+    if btnp(4) then
+        Audio.confirm()
+        Game.enter_select()
+        return
+    end
+    local adj = 0
+    if btnp(0) then adj = -1 end
+    if btnp(1) then adj = 1 end
+    if GM_TMENU == 0 then
+        if btnp(5) then
+            Audio.confirm()
+            Game.enter_select()
+        end
+    elseif GM_TMENU == 1 then
+        if adj == 0 and btnp(5) then adj = 1 end
+        if adj ~= 0 then Game.set_language(LANG + adj) end
+    elseif GM_TMENU == 2 then
+        if adj ~= 0 then
+            Game.set_difficulty(DIFFICULTY + adj)
+        elseif btnp(5) then
+            if DIFFICULTY >= 3 then Game.set_difficulty(0) else Game.set_difficulty(DIFFICULTY + 1) end
+        end
+    else
+        if btnp(5) then Game.open_settings() end
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- Pause menu (also the title's SETTINGS screen)
+-- ----------------------------------------------------------------------------
+function Game.open_settings()
+    GM_PAUSED = 1
+    GM_SETFROM = 1
+    GM_MENU = 0
+    Audio.confirm()
+end
+
+function Game.close_settings()
+    GM_PAUSED = 0
+    GM_SETFROM = 0
+    Game.save_settings()
+    GM_LAST = system.frames()
+    Audio.blip()
+end
+
 function Game.pause()
     GM_PAUSED = 1
+    GM_SETFROM = 0
     GM_MENU = 0
     Audio.engine_pause()
     Audio.blip()
@@ -384,15 +468,17 @@ function Game.unpause()
 end
 
 function Game.update_pause()
+    local last = 5                  -- rows 0..5; from the title there is no QUIT row
+    if GM_SETFROM == 1 then last = 4 end
     if btnp(2) then GM_MENU = GM_MENU - 1; Audio.blip() end
     if btnp(3) then GM_MENU = GM_MENU + 1; Audio.blip() end
-    if GM_MENU < 0 then GM_MENU = 5 end
-    if GM_MENU > 5 then GM_MENU = 0 end
+    if GM_MENU < 0 then GM_MENU = last end
+    if GM_MENU > last then GM_MENU = 0 end
     local adj = 0
     if btnp(0) then adj = -1 end
     if btnp(1) then adj = 1 end
     if GM_MENU == 0 then
-        if btnp(5) or btnp(4) then Game.unpause() end
+        if btnp(5) or btnp(4) then Game.leave_pause() end
     elseif GM_MENU == 1 and adj ~= 0 then
         Audio.set_music_volume(AU_MUSIC_VOL + adj * 0.1)
         Audio.blip()
@@ -411,7 +497,12 @@ function Game.update_pause()
         Game.enter_select()
         Audio.play_music(0)
     end
-    if btnp(4) and GM_MENU ~= 0 then Game.unpause() end
+    if btnp(4) and GM_MENU ~= 0 then Game.leave_pause() end
+    if GM_SETFROM == 1 and btnp(6) and GM_PAUSED == 1 then Game.leave_pause() end      -- B backs out of SETTINGS
+end
+
+function Game.leave_pause()
+    if GM_SETFROM == 1 then Game.close_settings() else Game.unpause() end
 end
 
 -- ----------------------------------------------------------------------------
@@ -477,11 +568,10 @@ function Game.draw()
 
     if GM_STATE == GS_TITLE then
         Game.sprite(REGION_LOGO, HALF_W, 92, 1.0)
-        Hud.center(HALF_W, 168, "BANK  BOOST  BARREL-ROLL")
-        if (GM_TIMER // 30) % 2 == 0 then
-            Hud.center(HALF_W, 250, "PRESS START")
-        end
-        Hud.center(HALF_W, SCREEN_H - 24, "D-PAD STEER  A GAS  B BRAKE  L/R BANK")
+        Hud.center(HALF_W, 168, T(S_TAGLINE))
+        Game.draw_title_menu()
+        Hud.center(HALF_W, TM_HINT_Y, T(S_TITLE_HELP))
+        Hud.center(HALF_W, SCREEN_H - 24, T(S_CONTROLS))
 
     elseif GM_STATE == GS_SELECT then
         Game.draw_select()
@@ -516,7 +606,16 @@ end
 function Game.draw_select()
     rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(24, 12, 40, 150))
     Hud.panel(0, 0, SCREEN_W - 1, SEL_BAR_H)
-    Hud.center(HALF_W, 4, "SELECT COURSE")
+    Hud.center(HALF_W, SEL_IND_Y, T(S_SELECT))
+    -- the difficulty (set on the title screen), as a name and four pips
+    print(SEL_IND_X, SEL_IND_Y, T(S_DIFF + DIFFICULTY))
+    for k = 0, 3 do
+        local pr, pg, pb = 60, 50, 90
+        if k <= DIFFICULTY then pr = 255; pg = 90 + 40 * (3 - k); pb = 90 end
+        rectfill(SEL_IND_PIP_X + k * SEL_IND_PIP_DX, SEL_IND_PIP_Y, SEL_IND_PIP_X + k * SEL_IND_PIP_DX + SEL_IND_PIP_W - 1, SEL_IND_PIP_Y + 9, rgba(pr, pg, pb))
+    end
+    local bl = T(S_BEST)
+    local bx = SEL_BEST_X + #bl * 10 + 10
     for i = 0, COURSE_COUNT - 1 do
         local y = SEL_Y0 + i * SEL_PITCH
         if i == GM_SEL then
@@ -527,78 +626,99 @@ function Game.draw_select()
             rectfill(SEL_X0, y, SEL_X1, y + SEL_BOX_H - 1, rgba(30, 18, 52, 190))
         end
         print(SEL_TXT_X, y + SEL_NAME_DY, COURSE_NAME[i])
-        print(SEL_TXT_X, y + SEL_DESC_DY, COURSE_BLURB[i])
-        print(SEL_BEST_X, y + SEL_NAME_DY, "BEST")
+        print(SEL_TXT_X, y + SEL_DESC_DY, T(S_BLURB + i))
+        print(SEL_BEST_X, y + SEL_NAME_DY, bl)
         if GM_BEST[i] > 0 then
-            Hud.time(SEL_BEST_X + 50, y + SEL_NAME_DY, GM_BEST[i])
+            Hud.time(bx, y + SEL_NAME_DY, GM_BEST[i])
         else
-            print(SEL_BEST_X + 50, y + SEL_NAME_DY, "-:--.--")
+            print(bx, y + SEL_NAME_DY, "-:--.--")
         end
     end
-    -- difficulty (below the course rows)
-    rectfill(SEL_X0, SEL_DIFF_Y, SEL_X1, SEL_DIFF_Y + SEL_DIFF_H - 1, rgba(255, 220, 90, 235))
-    rectfill(SEL_X0 + SEL_BORD, SEL_DIFF_Y + SEL_BORD, SEL_X1 - SEL_BORD, SEL_DIFF_Y + SEL_DIFF_H - 1 - SEL_BORD, rgba(40, 24, 70, 240))
-    print(SEL_ARROW_X, SEL_DIFF_TY, "<")
-    print(SEL_TXT_X, SEL_DIFF_TY, "DIFFICULTY")
-    print(SEL_NAME_X, SEL_DIFF_TY, DIFF_NAME[DIFFICULTY])
-    print(SEL_X1 - 40, SEL_DIFF_TY, ">")
-    for k = 0, 3 do
-        local c = rgba(60, 50, 90)
-        if k <= DIFFICULTY then c = rgba(255, 90 + 40 * (3 - k), 90) end
-        rectfill(SEL_PIP_X + k * 22, SEL_DIFF_TY + 2, SEL_PIP_X + k * 22 + 16, SEL_DIFF_TY + 14, c)
-    end
-    Hud.center(HALF_W, SEL_HELP_Y, "UP/DOWN COURSE  LEFT/RIGHT DIFFICULTY  A START")
+    Hud.center(HALF_W, SEL_HELP_Y, T(S_SEL_HELP))
 end
 
 function Game.draw_results()
     rectfill(150, 90, SCREEN_W - 151, 270, rgba(8, 10, 24, 220))
     rectfill(150, 90, SCREEN_W - 151, 94, rgba(255, 200, 60))
-    Hud.center(HALF_W, 106, "RACE COMPLETE")
-    print(SCREEN_W - 220, 106, DIFF_NAME[DIFFICULTY])
-    Hud.center(HALF_W, 140, PLACE_TXT[GM_RESULT_PLACE])
-    print(190, 176, "TIME")
-    Hud.time(300, 176, PL_TIME)
-    print(190, 198, "BEST LAP")
-    if PL_BEST_LAP > 0 then Hud.time(300, 198, PL_BEST_LAP) end
-    if GM_NEWBEST == 1 then Hud.center(HALF_W, 226, "NEW COURSE RECORD") end
+    Hud.center(HALF_W, 106, T(S_COMPLETE))
+    local dn = T(S_DIFF + DIFFICULTY)
+    print(SCREEN_W - 160 - #dn * 10, 140, dn)          -- right-aligned to x = 480
+    Hud.center(HALF_W, 140, T(S_PLACE + GM_RESULT_PLACE))
+    print(170, 176, T(S_TIME))
+    Hud.time(330, 176, PL_TIME)
+    print(170, 198, T(S_RBESTLAP))
+    if PL_BEST_LAP > 0 then Hud.time(330, 198, PL_BEST_LAP) end
+    if GM_NEWBEST == 1 then Hud.center(HALF_W, 226, T(S_RECORD)) end
     if GM_TIMER > 150 and (GM_TIMER // 30) % 2 == 0 then
-        Hud.center(HALF_W, 250, "PRESS A")
+        Hud.center(HALF_W, 250, T(S_PRESS_A))
     end
+end
+
+function Game.draw_title_menu()
+    rectfill(TM_PANEL_X0, TM_Y0 - 10, TM_PANEL_X1, TM_Y0 + (TM_ROWS - 1) * TM_PITCH + 26, rgba(24, 12, 40, 190))
+    local y = TM_Y0 + GM_TMENU * TM_PITCH
+    rectfill(TM_PANEL_X0 + 6, y - 3, TM_PANEL_X1 - 6, y + 18, rgba(70, 36, 110, 235))
+    print(TM_CUR_X, y, ">")
+    y = TM_Y0
+    print(TM_LABEL_X, y, T(S_PLAY))
+    y = y + TM_PITCH
+    print(TM_LABEL_X, y, T(S_LANGUAGE))
+    local v = LANG_NAME[LANG]
+    print(TM_LT_X, y, "<")
+    print(TM_VAL_X, y, v)
+    print(TM_VAL_X + #v * 10 + 10, y, ">")
+    y = y + TM_PITCH
+    print(TM_LABEL_X, y, T(S_DIFFICULTY))
+    v = T(S_DIFF + DIFFICULTY)
+    print(TM_LT_X, y, "<")
+    print(TM_VAL_X, y, v)
+    print(TM_VAL_X + #v * 10 + 10, y, ">")
+    y = y + TM_PITCH
+    print(TM_LABEL_X, y, T(S_SETTINGS))
 end
 
 function Game.draw_pause()
     rectfill(40, 30, SCREEN_W - 41, SCREEN_H - 31, rgba(12, 14, 30, 255))
     rectfill(40, 30, SCREEN_W - 41, 34, rgba(255, 200, 60, 255))
-    Hud.center(HALF_W, 50, "PAUSED")
+    if GM_SETFROM == 1 then
+        Hud.center(HALF_W, 50, T(S_SETTINGS))
+    else
+        Hud.center(HALF_W, 50, T(S_PAUSED))
+    end
     local y = 100
-    local labels0 = GM_MENU == 0
     if GM_MENU == 0 then print(180, y, ">") end
-    print(200, y, "RESUME")
+    if GM_SETFROM == 1 then
+        print(200, y, T(S_BACK))
+    else
+        print(200, y, T(S_RESUME))
+    end
     if GM_MENU == 1 then print(180, y + 30, ">") end
-    print(200, y + 30, "MUSIC VOLUME")
+    print(200, y + 30, T(S_MUSICVOL))
     Game.draw_dots(430, y + 30, AU_MUSIC_VOL)
     if GM_MENU == 2 then print(180, y + 60, ">") end
-    print(200, y + 60, "EFFECTS VOLUME")
+    print(200, y + 60, T(S_SFXVOL))
     Game.draw_dots(430, y + 60, AU_SFX_VOL)
     if GM_MENU == 3 then print(180, y + 90, ">") end
-    print(200, y + 90, "QUALITY")
+    print(200, y + 90, T(S_QUALITY))
     if RD_QUALITY == 0 then
-        print(430, y + 90, "HIGH")
+        print(430, y + 90, T(S_Q_HIGH))
     elseif RD_QUALITY == 1 then
-        print(430, y + 90, "MEDIUM")
+        print(430, y + 90, T(S_Q_MED))
     else
-        print(430, y + 90, "LOW")
+        print(430, y + 90, T(S_Q_LOW))
     end
     if GM_MENU == 4 then print(180, y + 120, ">") end
-    print(200, y + 120, "BANK DIRECTION")
+    print(200, y + 120, T(S_BANKDIR))
     if ROT_SIGN == 1 then
-        print(430, y + 120, "NORMAL")
+        print(430, y + 120, T(S_NORMAL))
     else
-        print(430, y + 120, "FLIPPED")
+        print(430, y + 120, T(S_FLIPPED))
     end
-    if GM_MENU == 5 then print(180, y + 150, ">") end
-    print(200, y + 150, "QUIT TO MENU")
-    Hud.center(HALF_W, SCREEN_H - 50, "IF THE ROAD LEANS OUT OF A TURN, FLIP BANK DIRECTION")
+    if GM_SETFROM == 0 then
+        if GM_MENU == 5 then print(180, y + 150, ">") end
+        print(200, y + 150, T(S_QUIT))
+    end
+    Hud.center(HALF_W, SCREEN_H - 50, T(S_BANK_HELP))
 end
 
 function Game.draw_dots(x, y, v)

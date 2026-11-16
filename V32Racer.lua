@@ -61,6 +61,7 @@
 -- globals, so after that the order is free.
 -- ============================================================================
 --#include "src/constants.lua"
+--#include "src/lang.lua"
 --#include "src/regions.lua"
 --#include "src/regions_gen.lua"
 --#include "src/minimap_gen.lua"

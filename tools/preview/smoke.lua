@@ -14,7 +14,12 @@ gpu.blending = nop; gpu.pixels = 3000000
 ioports = {gpu = gpu, spu = {}, inp = {}}
 rectfill = function() draws = draws + 1 end
 function rgba(r,g,b,a) r,g,b,a=math.floor(r),math.floor(g),math.floor(b),math.floor(a or 255); return (a<<24)|(b<<16)|(g<<8)|r end
-print = nop
+local prints = 0
+function print(x, y, v)       -- every print() must get a string or a number (a nil means a missing T() id)
+  if type(v) ~= "string" and type(v) ~= "number" then error("print(" .. tostring(x) .. "," .. tostring(y) .. ") of " .. tostring(v) .. " at frame " .. frame) end
+  if x ~= x or y ~= y then error("print at NaN") end
+  prints = prints + 1
+end
 function btn(i) return held[i] or false end
 function btnp(i) return keys[i] or false end
 music = setmetatable({}, {__index=function() return nop end})
@@ -43,8 +48,54 @@ local function step(n, press, hold)
 end
 init()
 step(120)                       -- title attract
-step(1, 4)                      -- start -> select
+-- Title menu: rows 0 PLAY, 1 LANGUAGE, 2 DIFFICULTY, 3 SETTINGS.  Buttons: 0 left, 1 right,
+-- 2 up, 3 down, 4 START, 5 A, 6 B.
+local function expect(what, ok) if not ok then error("title menu: " .. what .. " (frame " .. frame .. ")") end end
+expect("starts on PLAY / English", GM_TMENU == 0 and LANG == 0)
+step(1, 2); expect("up wraps to SETTINGS", GM_TMENU == 3)
+step(1, 3); expect("down wraps to PLAY", GM_TMENU == 0)
+step(1, 3); expect("on LANGUAGE", GM_TMENU == 1)
+for lg = 1, 3 do
+  step(1, 5); expect("A cycles language", LANG == lg % 3)
+  for id = 0, LS_N - 1 do expect("string " .. id .. " missing in language " .. LANG, type(T(id)) == "string" and #T(id) > 0) end
+  step(3)                       -- draw title in this language
+end
+step(1, 1); expect("right -> ES", LANG == 1)
+step(1, 0); step(1, 0); expect("left wraps -> FR", LANG == 2)
+step(1, 1); expect("back to EN", LANG == 0)
+expect("language saved", memcard.load(6) == 1)
+step(1, 3); expect("on DIFFICULTY", GM_TMENU == 2)
+local d0 = DIFFICULTY
+step(1, 1); expect("right raises difficulty", DIFFICULTY == math.min(3, d0 + 1))
+step(1, 0); step(1, 0); step(1, 0); step(1, 0); expect("left clamps to EASY", DIFFICULTY == 0)
+step(1, 5); expect("A cycles difficulty", DIFFICULTY == 1)
+step(1, 5); step(1, 5); step(1, 5); expect("A wraps to EASY", DIFFICULTY == 0)
+expect("difficulty saved", memcard.load(5) == 1)
+do   -- EASY marks the lead-in on the loaded course; MEDIUM clears them
+  local function marks() local n = 0; for i = 0, TRK_N - 1 do if TRK_PROP[i] >= 16384 then n = n + 1 end end; return n end
+  expect("EASY lead-in markers present", marks() > 0)
+  step(1, 5); expect("MEDIUM", DIFFICULTY == 1); expect("markers cleared", marks() == 0)
+  step(1, 0); expect("EASY again", DIFFICULTY == 0); expect("markers back", marks() > 0)
+end
+step(1, 3); expect("on SETTINGS", GM_TMENU == 3)
+step(1, 5); expect("A opens settings", GM_PAUSED == 1 and GM_SETFROM == 1)
 step(5)
+for i = 1, 6 do step(1, 3) end
+expect("menu has 5 rows (no QUIT)", GM_MENU >= 0 and GM_MENU <= 4)
+step(1, 3); step(1, 3); step(1, 3); step(1, 3); step(1, 3)
+expect("menu wraps within 0..4", GM_MENU <= 4)
+local q0 = RD_QUALITY
+step(1, 6); expect("B backs out of settings", GM_PAUSED == 0 and GM_SETFROM == 0 and GM_STATE == 0)
+step(1, 5); expect("settings again", GM_PAUSED == 1); step(1, 4); expect("START closes too", GM_PAUSED == 0)
+step(5)
+step(1, 2); step(1, 2); step(1, 2); expect("on PLAY", GM_TMENU == 0)
+step(1, 5); expect("A on PLAY -> select", GM_STATE == 1)
+step(1, 6); expect("B -> title", GM_STATE == 0 and GM_TMENU == 0)
+step(1, 3); step(1, 4); expect("START from any row -> select", GM_STATE == 1)
+step(5)
+-- select screen in all three languages (prints are type-checked)
+for lg = 0, 2 do LANG = lg; step(3) end
+LANG = 0
 step(1, 3); step(1, 2)          -- move selection
 for c=0,7 do
   step(1, 5)                    -- A: start race c  (selection index = c after moves)
@@ -67,3 +118,19 @@ for c=0,7 do
   end
   io.write(string.format("auto course %d: len=%d finished=%s frames=%d lap=%d x=%.2f\n", c, TRK_LEN, tostring(GM_STATE==4), frame-f0, PL_LAP, PL_X))
 end
+
+-- Results screen, pause panel (with QUIT) and HUD in all three languages: every print() is type-checked above.
+for lg = 0, 2 do
+  LANG = lg
+  GM_SEL = 0; Game.enter_select(); step(1, 5); step(60*3+10, nil, {[5]=true})
+  step(120, nil, {[5]=true})                                   -- HUD in the race
+  step(1, 4); assert(GM_PAUSED == 1 and GM_SETFROM == 0, "pause")
+  for r = 0, 5 do step(1, 3) end; step(1, 3)                   -- walks the 6 rows (QUIT is row 5) and wraps
+  step(1, 4)                                                   -- START closes the pause
+  assert(GM_PAUSED == 0, "unpause")
+  PL_TIME = 5000; PL_BEST_LAP = 1700
+  Game.finish_race(); GM_TIMER = 200; step(40)                 -- results panel
+  for p = 0, 7 do GM_RESULT_PLACE = p; step(1) end
+end
+LANG = 0
+io.write("languages OK prints=", prints, "\n")

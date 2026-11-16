@@ -39,6 +39,23 @@ RV_G   = {}
 RV_B   = {}
 RV_E   = {}            -- emote kind
 RV_ET  = {}            -- emote timer
+RV_K   = {}            -- 0 = rival craft, 1 = the MOO MEADOWS cow (drawn from the same list)
+
+-- The cow (course 6 only).  One at a time; COW_ON 0 = none on the road.
+--   COW_Z    distance along the track (continuous across laps), COW_X half-road units
+--   COW_DIR  which way it slides once hit (-1 / +1), COW_HIT 1 once the player has hit it
+--   COW_NEXT the player distance at which the next cow may appear
+COW_ACT  = 0           -- 1 on the cow course (set by Rivals.reset)
+COW_ON   = 0
+COW_Z    = 0
+COW_X    = 0
+COW_DIR  = 1
+COW_HIT  = 0
+COW_NEXT = 0
+COW_SEED = 1
+COW_HX   = 0.36        -- lateral half-hitbox (half-road units): about a craft's half-width + the cow's
+COW_HZ   = 220         -- fore/aft half-hitbox (units)
+COW_SLIDE = 0.0055     -- sideways speed once hit (half-road units per frame)
 
 -- Difficulty (0 EASY .. 3 CHALLENGING).  EASY is the original behaviour.
 DIFFICULTY = 1        -- MEDIUM by default
@@ -77,7 +94,7 @@ function Rivals.init()
         RIV_Z[i] = 0; RIV_X[i] = 0; RIV_V[i] = 0; RIV_TOP[i] = 0; RIV_LANE[i] = 0
         RIV_R[i] = 255; RIV_G[i] = 255; RIV_B[i] = 255; RIV_BUMP[i] = 0
         RIV_EMO[i] = 0; RIV_EMT[i] = 0; RIV_PDZ[i] = 0; RV_E[i] = 0; RV_ET[i] = 0
-        RV_N[i] = 0; RV_T[i] = 0; RV_X[i] = 0; RV_R[i] = 255; RV_G[i] = 255; RV_B[i] = 255
+        RV_K[i] = 0; RV_N[i] = 0; RV_T[i] = 0; RV_X[i] = 0; RV_R[i] = 255; RV_G[i] = 255; RV_B[i] = 255
     end
     -- Livery (the rival sprite is light grey, so these tint it).
     Rivals.set_difficulty(DIFFICULTY)
@@ -110,6 +127,69 @@ function Rivals.reset(course)
         if DIFFICULTY < 2 and top > cap then top = cap end
         RIV_TOP[i]  = MAX_SPEED * top
         RIV_BUMP[i] = 0
+    end
+    COW_ACT = 0
+    if course == 6 then COW_ACT = 1 end
+    COW_ON = 0; COW_HIT = 0
+    COW_SEED = 12345
+    COW_NEXT = TRK_LEN * 0.30         -- first cow well into lap 1 (past the start grid and lead-in)
+end
+
+-- Tiny deterministic LCG, 0..1.
+function Rivals.cow_rand()
+    COW_SEED = (COW_SEED * 1103 + 12849) % 65536
+    return COW_SEED / 65536
+end
+
+-- Is z a place a cow may stand?  Not in the first or last stretch of a lap, not on the
+-- last lap's final stretch, not near any boost pad (or its lead-in markers), no barrel roll.
+function Rivals.cow_spot_ok(z)
+    local L = TRK_LEN
+    local lp = z % L
+    if lp < L * 0.12 or lp > L * 0.88 then return 0 end
+    if z > RACE_LAPS * L - L * 0.15 then return 0 end
+    local seg = math.floor(lp / SEG_LEN)
+    for d = -12, 12, 2 do
+        if TRK_PROP[(seg + d + TRK_N) % TRK_N] >= 4096 then return 0 end
+    end
+    if Track.rollx_at(lp) ~= 0 then return 0 end
+    return 1
+end
+
+-- Spawn, slide, hit-test and retire the cow.  Called by Rivals.update while racing.
+function Rivals.cow_update(dt, pz)
+    if COW_ON == 0 then
+        if pz >= COW_NEXT and PL_FINISHED == 0 then
+            local z = pz + 6400
+            if Rivals.cow_spot_ok(z) == 1 then
+                COW_ON = 1; COW_HIT = 0
+                COW_Z = z
+                COW_X = (Rivals.cow_rand() - 0.5) * 0.9
+                if COW_X < 0 then COW_DIR = -1 else COW_DIR = 1 end
+            else
+                COW_NEXT = pz + 400
+            end
+        end
+        return
+    end
+    if COW_HIT == 1 then COW_X = COW_X + COW_DIR * COW_SLIDE * dt end
+    local dz = COW_Z - pz
+    if dz < -1800 or COW_X > 1.45 or COW_X < -1.45 or PL_FINISHED == 1 then
+        COW_ON = 0
+        COW_NEXT = pz + TRK_LEN * (0.22 + Rivals.cow_rand() * 0.2)     -- two or three a lap at most
+        return
+    end
+    if COW_HIT == 0 and PL_CRASH <= 0 and dz < COW_HZ + PL_V * dt and dz > -COW_HZ then
+        local dx = COW_X - PL_X
+        if dx < COW_HX and dx > -COW_HX then
+            COW_HIT = 1
+            PL_V = 0
+            PL_BOOST = 0
+            PL_CRASH = 24
+            PL_STAR = 26
+            PL_EVENT = 4
+            if dx > 0 then COW_DIR = 1 else COW_DIR = -1 end
+        end
     end
 end
 
@@ -151,6 +231,15 @@ function Rivals.update(dt, pz, px, racing)
                             if RIV_V[j] < target then target = RIV_V[j] end
                             if RIV_X[i] > 0 then lane = RIV_X[i] - 0.8 else lane = RIV_X[i] + 0.8 end
                         end
+                    end
+                end
+                if COW_ON == 1 then
+                    local dzc = COW_Z - z
+                    if dzc > 0 and dzc < 2200 and math.abs(COW_X - RIV_X[i]) < 0.62 then
+                        blocked = 1
+                        if RIV_X[i] > COW_X then lane = COW_X + 0.8 else lane = COW_X - 0.8 end
+                        if lane > 0.82 then lane = COW_X - 0.8 end
+                        if lane < -0.82 then lane = COW_X + 0.8 end
                     end
                 end
                 local dzp = pz - z
@@ -208,6 +297,7 @@ function Rivals.update(dt, pz, px, racing)
         end
     end
     PL_ALERT = alert
+    if COW_ACT == 1 and racing == 1 then Rivals.cow_update(dt, pz) end
 end
 
 -- Build the sorted list of on-screen rivals for the renderer.
@@ -227,14 +317,34 @@ function Rivals.prepare(base)
             while j > 0 and RV_N[j - 1] < n do
                 RV_N[j] = RV_N[j - 1]; RV_T[j] = RV_T[j - 1]; RV_X[j] = RV_X[j - 1]
                 RV_R[j] = RV_R[j - 1]; RV_G[j] = RV_G[j - 1]; RV_B[j] = RV_B[j - 1]
-                RV_E[j] = RV_E[j - 1]; RV_ET[j] = RV_ET[j - 1]
+                RV_E[j] = RV_E[j - 1]; RV_ET[j] = RV_ET[j - 1]; RV_K[j] = RV_K[j - 1]
                 j = j - 1
             end
             RV_N[j] = n
             RV_T[j] = rz / SEG_LEN - seg
             RV_X[j] = RIV_X[i]
             RV_R[j] = RIV_R[i]; RV_G[j] = RIV_G[i]; RV_B[j] = RIV_B[i]
-            RV_E[j] = RIV_EMO[i]; RV_ET[j] = RIV_EMT[i]
+            RV_E[j] = RIV_EMO[i]; RV_ET[j] = RIV_EMT[i]; RV_K[j] = 0
+            cnt = cnt + 1
+        end
+    end
+    -- the cow joins the same far-to-near list, so hills hide it like a rival
+    if COW_ON == 1 then
+        local rz = (COW_Z + 4 * L) % L
+        local seg = math.floor(rz / SEG_LEN)
+        local n = (seg - base + N) % N
+        if n >= 4 and n < DRAW then
+            local j = cnt
+            while j > 0 and RV_N[j - 1] < n do
+                RV_N[j] = RV_N[j - 1]; RV_T[j] = RV_T[j - 1]; RV_X[j] = RV_X[j - 1]
+                RV_R[j] = RV_R[j - 1]; RV_G[j] = RV_G[j - 1]; RV_B[j] = RV_B[j - 1]
+                RV_E[j] = RV_E[j - 1]; RV_ET[j] = RV_ET[j - 1]; RV_K[j] = RV_K[j - 1]
+                j = j - 1
+            end
+            RV_N[j] = n
+            RV_T[j] = rz / SEG_LEN - seg
+            RV_X[j] = COW_X
+            RV_E[j] = 0; RV_ET[j] = 0; RV_K[j] = 1
             cnt = cnt + 1
         end
     end

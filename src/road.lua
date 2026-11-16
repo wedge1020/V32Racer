@@ -541,7 +541,7 @@ end
 
 -- One haze layer: from just above the horizon (or higher, vtop, where a banked or
 -- climbing road reaches above it) down to screen row `vbot`.
-function Road.fog(vtop, vbot, alpha)
+function Road.fog(vtop, vbot, alpha, dtop)
     -- (this used to draw with whatever region was selected last, i.e. a stretched
     -- slice of the road texture or a sprite: a striped slab, and ~4x the fill cost)
     ioports.gpu.region = REGION_SOLID
@@ -549,6 +549,29 @@ function Road.fog(vtop, vbot, alpha)
     if vtop < top then
         top = vtop
         if top < HORIZON_Y - 48 then top = HORIZON_Y - 48 end
+    end
+    -- the layers start a few px lower one after another, so the haze fades in
+    -- over the backdrop instead of starting at one hard edge
+    top = top + dtop
+    if RD_RX ~= 0 then
+        -- barrel roll: the horizon (and the backdrop's own haze) turns with the
+        -- world, not with the banked road, so the band is laid on the sky's roll
+        -- and pivot instead of following the road's edge
+        local oR = RD_ROLL
+        local oS = RD_SIN
+        local oC = RD_COS
+        local oP = RD_PV
+        RD_ROLL = oR + RD_RX
+        RD_SIN  = math.sin(RD_ROLL)
+        RD_COS  = math.cos(RD_ROLL)
+        RD_PV   = CAR_Y + (180 - CAR_Y) * (1 - math.cos(RD_RX)) * 0.5
+        local t2 = HORIZON_Y - 24 + dtop
+        Road.rrect(0, (t2 + HORIZON_Y + 12) * 0.5, 900, HORIZON_Y + 12 - t2, TH_FOG_R, TH_FOG_G, TH_FOG_B, alpha)
+        RD_ROLL = oR
+        RD_SIN  = oS
+        RD_COS  = oC
+        RD_PV   = oP
+        return
     end
     if vbot > HORIZON_Y + 34 then vbot = HORIZON_Y + 34 end    -- (a haze slab reaching far down a dip costs a lot of fill)
     if vbot > top + 2 then
@@ -1615,11 +1638,20 @@ function Road.objects(n, idx, uN, vN, wN, aN, pk, pU, pV, pW, pA)
         ioports.gpu.region = REGION_SHADOW
         ioports.gpu.multiply = 0xFFFFFFFF
         ioports.gpu.draw("rotozoom")
-        ioports.gpu.region = REGION_CAR_RIVAL
-        ioports.gpu.multiply = rgba(RV_R[RD_RVI], RV_G[RD_RVI], RV_B[RD_RVI])
-        ioports.gpu.draw("rotozoom")
-        ioports.gpu.multiply = 0xFFFFFFFF
         local ek = RV_E[RD_RVI]
+        if RV_K[RD_RVI] == 1 then
+            -- the cow standing on the road (hot spot = its feet)
+            local cs = 3.6 * rw / ROAD_HALF
+            ioports.gpu.scaleX = cs
+            ioports.gpu.scaleY = cs
+            ioports.gpu.region = REGION_COW_A
+            ioports.gpu.draw("rotozoom")
+        else
+            ioports.gpu.region = REGION_CAR_RIVAL
+            ioports.gpu.multiply = rgba(RV_R[RD_RVI], RV_G[RD_RVI], RV_B[RD_RVI])
+            ioports.gpu.draw("rotozoom")
+            ioports.gpu.multiply = 0xFFFFFFFF
+        end
         if ek ~= 0 then
             -- emote, upright on screen: sweat drop floating over a
             -- craft being caught, impact star on one just passed
@@ -1988,7 +2020,8 @@ function Road.render(pos, px, roll)
 
         -- Haze layers
         if n == fogn then
-            if fogn == fog1 then fogn = fog2 elseif fogn == fog2 then fogn = fog3 elseif fogn == fog3 then fogn = fog4 else fogn = -1 end
+            local fk = 3
+            if fogn == fog1 then fogn = fog2; fk = 0 elseif fogn == fog2 then fogn = fog3; fk = 1 elseif fogn == fog3 then fogn = fog4; fk = 2 else fogn = -1 end
             if RD_RON == 1 then Road.m2_flush() end
             -- (interpolated by pct: the bare edge row jumps back a segment every
             -- time the camera crosses a boundary, which made the haze band flicker)
@@ -2003,7 +2036,7 @@ function Road.render(pos, px, roll)
             local vt = vN - tb
             if ftop < vt then vt = ftop end
             ioports.gpu.texture = TEX_MAIN
-            Road.fog(vt - 3, vN + (pV - vN) * pct + tb, fa)
+            Road.fog(vt - 3, vN + (pV - vN) * pct + tb, fa, fk * 6)
             ioports.gpu.region = REGION_SOLID
         end
 

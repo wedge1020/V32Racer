@@ -4,7 +4,9 @@
 -- Text is drawn with print() (BIOS font, 10 px per character).  print() takes
 -- a number directly without allocating, but `"POS " .. n` would allocate a
 -- new string every frame and v32lua never frees them -- so every label is a
--- literal and every number is its own print() call.
+-- literal and every number is its own print() call.  Words come from T(id)
+-- (src/lang.lua), which is a table lookup, so they never allocate either; a
+-- label of any width is followed by its number at x + 10 * #label + 10.
 -- ============================================================================
 
 Hud = {}
@@ -12,15 +14,7 @@ Hud = {}
 HUD_TOAST = ""
 HUD_TOAST_T = 0
 
-PLACE_TXT = {}
-PLACE_TXT[0] = "1ST"
-PLACE_TXT[1] = "2ND"
-PLACE_TXT[2] = "3RD"
-PLACE_TXT[3] = "4TH"
-PLACE_TXT[4] = "5TH"
-PLACE_TXT[5] = "6TH"
-PLACE_TXT[6] = "7TH"
-PLACE_TXT[7] = "8TH"
+-- (finishing places 1ST..8TH are strings S_PLACE + n in src/lang.lua)
 
 function Hud.toast(text, frames)
     HUD_TOAST = text
@@ -223,10 +217,10 @@ function Hud.attitude(cx, cy, roll, bank)
     ioports.gpu.region = REGION_SOLID
     local deg = math.floor(roll * 57.2958 + 0.5)
     if deg < 0 then
-        print(cx - 30, cy + 8, "L")
+        print(cx - 30, cy + 8, T(S_LEFT))
         Hud.num(cx - 20, cy + 8, -deg)
     else
-        print(cx - 30, cy + 8, "R")
+        print(cx - 30, cy + 8, T(S_RIGHT))
         Hud.num(cx - 20, cy + 8, deg)
     end
 end
@@ -236,37 +230,45 @@ function Hud.draw_race()
 
     -- top bar
     Hud.panel(0, 0, SCREEN_W - 1, 30)
-    print(10, 8, "POS")
+    -- (columns at 10 / 165 / 330 / 490; the widest label of the three languages
+    -- keeps every column clear of the next and the BEST time inside x = 639)
+    local lx = 0
+    print(10, 8, T(S_POS))
     Hud.num(50, 8, PL_PLACE)
     print(60, 8, "/8")
-    print(240, 8, "LAP")
+    local lab = T(S_LAP)
+    print(165, 8, lab)
+    lx = 165 + #lab * 10 + 10
     local lap = PL_LAP
     if lap > RACE_LAPS then lap = RACE_LAPS end
-    Hud.num(280, 8, lap)
-    print(290, 8, "/")
-    Hud.num(300, 8, RACE_LAPS)
-    print(380, 8, "TIME")
-    Hud.time(430, 8, PL_TIME)
-    print(520, 8, "BEST")
+    Hud.num(lx, 8, lap)
+    print(lx + 10, 8, "/")
+    Hud.num(lx + 20, 8, RACE_LAPS)
+    lab = T(S_TIME)
+    print(330, 8, lab)
+    Hud.time(330 + #lab * 10 + 10, 8, PL_TIME)
+    lab = T(S_BESTLAP)
+    print(490, 8, lab)
+    lx = 490 + #lab * 10 + 10
     if PL_BEST_LAP > 0 then
-        Hud.time(565, 8, PL_BEST_LAP)
+        Hud.time(lx, 8, PL_BEST_LAP)
     else
-        print(565, 8, "-:--.--")
+        print(lx, 8, "-:--.--")
     end
 
     -- bottom: speed
     Hud.panel(0, SCREEN_H - 40, 232, SCREEN_H - 1)
     Hud.speedbar(8, SCREEN_H - 30, PL_V / BOOST_SPEED)
     Hud.num(8, SCREEN_H - 16, PL_V * SPEED_TO_KMH)
-    print(58, SCREEN_H - 16, "KM/H")
+    print(58, SCREEN_H - 16, T(S_KMH))
     if PL_BOOST > 0 then
-        print(120, SCREEN_H - 16, "BOOST")
+        print(120, SCREEN_H - 16, T(S_BOOST))
         rectfill(172, SCREEN_H - 14, 172 + 56 * PL_BOOST / BOOST_FRAMES, SCREEN_H - 6, rgba(255, 220, 60))
     end
 
     -- bottom right: attitude gauge
     Hud.attitude(SCREEN_W - 56, SCREEN_H - 30, PL_ROLL, PL_BANK)
-    print(SCREEN_W - 86, SCREEN_H - 58, "BANK")
+    Hud.center(SCREEN_W - 56, SCREEN_H - 58, T(S_BANK))
     -- the track, with you (yellow/red) and the rivals
     if MM_CORNER == 1 then
         Hud.minimap(SCREEN_W - 56, 66)

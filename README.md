@@ -316,3 +316,17 @@ difficulties) and the draw-log preview only.
   to about 7x cruise (up to 8.5x in the first moments after a pad).
 - STAR FRONT: every other pair of fighters now flies the other way (mirrored), so the battle has
   traffic in both directions.
+
+## v0.21
+
+- Haze band: the four horizon haze layers now start a few pixels lower one after another (a soft
+  fade-in instead of one hard edge across tall buildings), and during barrel rolls the band is laid
+  on the sky's roll and pivot, so it turns with the world.
+- Language: English / Spanish / French (`src/lang.lua`, `T(id)`), saved in slot 6.  Course names stay
+  untranslated.  Accents are Windows-1252 bytes (`\xHH`); if one renders badly, strip it from lang.lua.
+- Title screen menu: PLAY, LANGUAGE, DIFFICULTY, SETTINGS (the pause settings panel; B or START
+  leaves it).  The select screen's difficulty control is gone; the title bar shows the difficulty.
+  COURSE_BLURB (track.lua) and DIFF_NAME (rivals.lua) are now unused - the text lives in lang.lua.
+- MOO MEADOWS: a cow stands in the road now and then (first no earlier than 0.30 of a lap, never on
+  or near boost pads or barrel rolls).  Hitting it stops you dead; it then slides sideways off the
+  road.  Rivals steer around it.  Logic in rivals.lua (`Rivals.cow_update`), drawn in `Road.objects`.
