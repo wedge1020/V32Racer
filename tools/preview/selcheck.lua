@@ -60,7 +60,7 @@ local dbot = SEL_DIFF_Y + SEL_DIFF_H - 1
 io.write(string.format("  difficulty box %d..%d, text %d..%d, help %d..%d\n", SEL_DIFF_Y, dbot, SEL_DIFF_TY, SEL_DIFF_TY + H - 1, SEL_HELP_Y, SEL_HELP_Y + H - 1))
 if SEL_HELP_Y <= dbot then fail("help line overlaps the difficulty box") end
 if SEL_HELP_Y + H - 1 > SH - 1 - 4 then fail("help line too close to the bottom") end
-if COURSES ~= 7 then fail('expected 7 courses, got ' .. COURSES) end
+if COURSES ~= 8 then fail('expected 8 courses, got ' .. COURSES) end
 if SEL_BAR_H < 4 + H then fail("title text exceeds its bar") end
 if bad > 0 then io.write(bad, " problem(s)\n"); os.exit(1) end
 io.write("selcheck OK\n")

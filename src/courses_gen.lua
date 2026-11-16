@@ -21,11 +21,13 @@ function Track.layout_course0()
     Track.sec(20, 61.5, 20, 4.2092, 0, 0.497)   -- +100 deg
     Track.straight(124)
     Track.sec(20, 56.5, 20, 3.5889, 1800, 0.423)   -- +80 deg
-    Track.sec(0, 167.5, 0, 0, -1800, 0)
+    Track.sec(0, 22, 0, 0, -1000, 0)   -- sharp drop
+    Track.sec(0, 145.5, 0, 0, -800, 0)
     Track.pad_raw(178, 12, 0)
     Track.pad_raw(735, 12, -1)
     Track.pad_raw(1762, 12, 1)
     Track.pad_raw(2316, 12, 0)
+    Track.pad_raw(2909, 12, 0)
 end
 
 -- 1 RED MESA RUN: rounded triangle, one fast left-right kink on the long side
@@ -40,8 +42,9 @@ function Track.layout_course1()
     Track.sec(26, 179, 26, 5.0058, -2000, 0.596)   -- +130 deg
     Track.straight(61)
     Track.sec(30, 40, 30, 0, 0, 0.45)
-    Track.sec(0, 301.5, 0, 0, 2200, 0)
-    Track.sec(28, 169.5, 28, 3.3976, -2200, 0.404)   -- +85 deg
+    Track.sec(0, 283.5, 0, 0, 2200, 0)
+    Track.sec(0, 18, 0, 0, -1400, 0)   -- sharp drop
+    Track.sec(28, 169.5, 28, 3.3976, -800, 0.404)   -- +85 deg
     Track.sec(20, 17, 20, 5.3935, 0, 0.642)   -- +25 deg
     Track.sec(0, 64, 0, 0, 800, 0)
     Track.sec(18, 24, 18, -3.7949, -800, -0.452)   -- -20 deg
@@ -52,6 +55,7 @@ function Track.layout_course1()
     Track.pad_raw(1552, 12, -1)
     Track.pad_raw(2760, 12, 0)
     Track.pad_raw(3738, 12, 1)
+    Track.pad_raw(4083, 12, 0)
 end
 
 -- 2 NEON SPIRE: city blocks: a stepped staircase of right-angle corners and a chicane
@@ -70,7 +74,8 @@ function Track.layout_course2()
     Track.straight(35)
     Track.sec(24, 30, 24, 0, 0, 0.80)
     Track.sec(20, 83.5, 20, 4.4061, 2000, 0.621)   -- +90 deg
-    Track.sec(0, 252, 0, 0, -2000, 0)
+    Track.sec(0, 16, 0, 0, -1400, 0)   -- sharp drop
+    Track.sec(0, 236, 0, 0, -600, 0)
     Track.sec(14, 19.5, 14, -4.5841, 0, -0.646)   -- -30 deg
     Track.sec(14, 19.5, 14, 4.5841, 0, 0.646)   -- +30 deg
     Track.straight(78)
@@ -85,6 +90,7 @@ function Track.layout_course2()
     Track.pad_raw(602, 12, 0)
     Track.pad_raw(2049, 12, 1)
     Track.pad_raw(3115, 12, 0)
+    Track.pad_raw(4121, 12, 0)
 end
 
 -- 3 SKYLOOP: teardrop: two converging barrel straights, a tight hairpin at the point, a twisting complex at the fat end
@@ -102,7 +108,8 @@ function Track.layout_course3()
     Track.sec(20, 75.5, 20, 5.5888, -1400, 0.950)   -- +60 deg
     Track.sec(26, 30, 26, 0, 0, -1.00)
     Track.sec(24, 149.5, 24, 4.6035, 0, 0.783)   -- +90 deg
-    Track.straight(314)
+    Track.sec(0, 296, 0, 0, 1500, 0)
+    Track.sec(0, 18, 0, 0, -1500, 0)   -- sharp drop
     Track.sec(15, 47.5, 15, -4.9954, 1800, -0.849)   -- -35 deg
     Track.sec(15, 47.5, 15, 4.9954, -1800, 0.849)   -- +35 deg
     Track.straight(222)
@@ -112,6 +119,7 @@ function Track.layout_course3()
     Track.sec(22, 207, 22, 6.1962, 1500, 1.053)   -- +160 deg
     Track.sec(36, 30, 36, 0, -1500, 0.95)
     Track.straight(182)
+    Track.pad_raw(5535, 12, 0)
 end
 
 -- 4 REEF RUSH: snail: a huge three-quarter carousel round the reef bowl, a slalom tail out to one side
@@ -140,6 +148,7 @@ function Track.layout_course4()
     Track.pad_raw(1315, 12, 1)
     Track.pad_raw(3365, 12, -1)
     Track.pad_raw(4234, 12, 0)
+    Track.pad_raw(4981, 12, 0)
 end
 
 -- 5 ORBIT RUN: boot: barrel straight, hairpin, barrel back straight, a dogleg down and a long barrel climb home
@@ -160,7 +169,8 @@ function Track.layout_course5()
     Track.sec(18, 37, 18, 4.7980, 0, 0.576)   -- +36 deg
     Track.sec(0, 53.5, 0, 0, 2000, 0)
     Track.sec(24, 149.5, 24, 4.1986, -2000, 0.504)   -- +100 deg
-    Track.straight(100.5)
+    Track.sec(0, 83.5, 0, 0, 1400, 0)
+    Track.sec(0, 17, 0, 0, -1400, 0)   -- sharp drop
     Track.sec(24, 97.5, 24, 3.6018, 1500, 0.432)   -- +60 deg
     Track.sec(0, 30, 0, 0, -1500, 0)
     Track.straight(55)
@@ -170,6 +180,7 @@ function Track.layout_course5()
     Track.straight(177)
     Track.pad_raw(1568, 12, 1)
     Track.pad_raw(3354, 12, -1)
+    Track.pad_raw(5003, 12, 0)
 end
 
 -- 6 MOO MEADOWS: rounded rectangle with a lazy esses side and a dip
@@ -185,7 +196,8 @@ function Track.layout_course6()
     Track.sec(0, 48, 0, 0, 1400, 0)
     Track.sec(24, 92.5, 24, 3.3951, -1400, 0.356)   -- +90 deg
     Track.sec(0, 227, 0, 0, 1400, 0)
-    Track.sec(0, 94, 0, 0, -1400, 0)
+    Track.sec(0, 22, 0, 0, -1000, 0)   -- sharp drop
+    Track.sec(0, 72, 0, 0, -400, 0)
     Track.sec(24, 80, 24, 3.8051, 0, 0.400)   -- +90 deg
     Track.sec(0, 128.5, 0, 0, 1600, 0)
     Track.sec(22, 33, 22, -2.4087, -1600, -0.253)   -- -30 deg
@@ -197,4 +209,42 @@ function Track.layout_course6()
     Track.pad_raw(1324, 12, 1)
     Track.pad_raw(1844, 12, -1)
     Track.pad_raw(3228, 12, 0)
+    Track.pad_raw(3799, 12, 0)
+end
+
+-- 7 STAR FRONT: light bulb: a descending 1.5-turn spiral dive at the far end, two sharp drops, a barrel run
+--   k = 0.002000 rad per curve unit per segment, 5261 segments, closure residual 0.61 segments (0.044% of 1369)
+function Track.layout_course7()
+    Track.straight(50.5)
+    Track.sec(22, 72, 22, 4.2000, 0, 0.525)   -- +90 deg
+    Track.sec(0, 54.5, 0, 0, 3600, 0)
+    Track.sec(18, 25, 18, -4.6200, 0, -0.578)   -- -45 deg
+    Track.sec(18, 25, 18, 4.6200, 0, 0.578)   -- +45 deg
+    Track.sec(0, 38.5, 0, 0, 1800, 0)
+    Track.sec(0, 22, 0, 0, -2400, 0)
+    Track.sec(22, 42, 22, 4.8100, 0, 0.601)   -- +70 deg
+    Track.straight(63.5)
+    Track.straight(55)
+    Track.barrel(440, -1)
+    Track.straight(20)
+    Track.sec(20, 35, 20, -4.0030, 1800, -0.500)   -- -50 deg
+    Track.sec(0, 87.5, 0, 0, 3800, 0)
+    Track.straight(25)
+    Track.sec(24, 488.5, 24, 4.6019, -9800, 0.575)   -- +540 deg
+    Track.straight(132.5)
+    Track.sec(20, 28, 20, -4.5930, 1800, -0.574)   -- -50 deg
+    Track.sec(0, 227, 0, 0, 1800, 0)
+    Track.sec(0, 20, 0, 0, -2600, 0)
+    Track.sec(22, 57, 22, 5.0025, 0, 0.625)   -- +90 deg
+    Track.sec(0, 59.5, 0, 0, 1600, 0)
+    Track.sec(18, 15, 18, -4.0277, 0, -0.503)   -- -30 deg
+    Track.sec(18, 15, 18, 4.0277, 0, 0.503)   -- +30 deg
+    Track.sec(20, 10, 20, 4.4373, -1400, 0.555)   -- +30 deg
+    Track.straight(228.5)
+    Track.straight(70)
+    Track.pad_raw(40, 12, 0)
+    Track.pad_raw(716, 12, 1)
+    Track.pad_raw(1916, 12, 0)
+    Track.pad_raw(3250, 12, -1)
+    Track.pad_raw(5177, 12, 0)
 end

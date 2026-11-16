@@ -21,15 +21,16 @@ local function segdist(px, py, ax, ay, bx, by)
   return math.sqrt((ax + dx * t - px) ^ 2 + (ay + dy * t - py) ^ 2)
 end
 local bad = 0
-for c = 0, 6 do
+for c = 0, 7 do
   Track.load(c)
   local k, h0, sc, cx, cy = num(c, "k"), num(c, "h0"), num(c, "sc"), num(c, "cx"), num(c, "cy")
+  local turns, mmz = num(c, "turns") or 1, num(c, "mmz") or 0     -- laps of turning; oblique height shift of the minimap
   local N = TRK_N
   local X, Y = {}, {}
   local x, y, h = 0, 0, h0
   local minx, maxx, miny, maxy = 0, 0, 0, 0
   for i = 0, N - 1 do
-    X[i] = (x - cx) * sc; Y[i] = (y - cy) * sc
+    X[i] = (x - cx) * sc; Y[i] = (y - mmz * TRK_HILL[i] - cy) * sc
     local m = h + k * TRK_CURVE[i] * 0.5
     x = x + math.cos(m); y = y + math.sin(m)
     h = h + k * TRK_CURVE[i]
@@ -69,7 +70,7 @@ for c = 0, 6 do
   Hud.mm_pos(-1040, 0, 0)
   i = N - math.floor(1040 / (TRK_LEN / N) + 0.5)
   local grid = math.sqrt((MM_PX - X[i]) ^ 2 + (MM_PY - Y[i]) ^ 2)
-  local ok = gap < 0.01 * size and math.abs(math.abs(turn) - 360) < 0.5 and pdev < 0.5 and ldev < 1.5
+  local ok = gap < 0.01 * size and math.abs(math.abs(turn) - 360 * turns) < 0.5 and pdev < 0.5 and ldev < 1.5
   for _, v in ipairs(mk) do if tonumber(v) > 0.6 then ok = false end end
   if lap2 > 0.6 or grid > 0.6 then ok = false end
   if not ok then bad = bad + 1 end

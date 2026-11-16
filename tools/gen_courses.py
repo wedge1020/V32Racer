@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_courses.py -- the seven V32Racer course layouts, designed in plan view.
+"""gen_courses.py -- the V32Racer course layouts, designed in plan view.
 
     python3 tools/gen_courses.py [--write] [--png /tmp/w/courses.png] [--json /tmp/w/courses.json]
 
@@ -22,7 +22,7 @@ in-game curve value).  This tool
     position AND turning (more points in the bends), with each point's lap fraction
     (MM_TDATA) and a bucket index (MM_BDATA) so Hud.mm_pos puts a craft exactly on the
     outline at its lap position;
-  * draws a preview of all seven outlines (Pillow, optional).
+  * draws a preview of all the outlines (Pillow, optional).
 
 Geometry convention (screen coordinates, y down): heading h in radians, a segment with
 curve c turns the heading by k*c (+ = right = clockwise on the map), positions advance one
@@ -52,11 +52,13 @@ BOX_W, BOX_H = 76.0, 54.0
 # ---------------------------------------------------------------------------
 # pieces
 # ---------------------------------------------------------------------------
-def S(n, hill=0, pad=None, free=True):
+def S(n, hill=0, pad=None, free=True, drop=None, padf=0.4):
     """straight of n raw segments.  free: may be lengthened/shortened to close the loop (the solver
     picks the pair that needs the smallest change; the first and last straight and those next to
-    a barrel roll are never free)"""
-    return dict(t="S", n=n, hill=hill, pad=pad, free=free)
+    a barrel roll are never free).  drop=(len, amt, "head"|"tail"): a SHARP fall of amt (height
+    units) over `len` raw segments at the start/end of the straight, the rest of it carrying
+    `hill` (so the straight's net height change is hill - amt)"""
+    return dict(t="S", n=n, hill=hill, pad=pad, free=free, drop=drop, padf=padf)
 
 def A(deg, c, ease=40, hill=0, bank=None, lv=None):
     """arc turning `deg` degrees (+ right), held at |curve| c, easing in over `ease`
@@ -92,7 +94,7 @@ COURSES[0] = dict(name="SUNSET COAST", shape="kidney bean: one long concave left
     A(+100, 4.2, 40),
     S(50, pad=0),
     A(+80, 3.6, 40, hill=1800),
-    S(60, hill=-1800),
+    S(60, hill=-800, drop=(44, 1000, "head"), pad=0, padf=0.75),   # mild drop off the crest; pad ~85 segs before the line
 ])
 
 COURSES[1] = dict(name="RED MESA RUN", shape="rounded triangle, one fast left-right kink on the long side",
@@ -106,12 +108,12 @@ COURSES[1] = dict(name="RED MESA RUN", shape="rounded triangle, one fast left-ri
     A(+130, 5.0, 52, hill=-2000),
     S(60),
     R(60, 80, 60, 0.45),
-    S(160, hill=2200, free=True, pad=0),
-    A(+85, 3.4, 56, hill=-2200),
+    S(160, hill=2200, free=True, pad=0, drop=(36, 1400, "tail")),   # mesa edge: long climb, sharp fall
+    A(+85, 3.4, 56, hill=-800),
     A(+25, 5.4, 40),
     S(80, hill=800, pad=1),
     A(-20, 3.8, 36, hill=-800), A(+20, 3.8, 36),
-    S(80),
+    S(80, pad=0, padf=0.22),         # last-stretch pad, ~95 segs before the line
 ])
 
 COURSES[2] = dict(name="NEON SPIRE", shape="city blocks: a stepped staircase of right-angle corners and a chicane",
@@ -129,7 +131,7 @@ COURSES[2] = dict(name="NEON SPIRE", shape="city blocks: a stepped staircase of 
     S(70, free=False),
     R(48, 60, 48, 0.80),
     A(+90, 4.4, 40, hill=2000),
-    S(120, hill=-2000, pad=1),
+    S(120, hill=-600, pad=1, drop=(32, 1400, "head")),   # off the crest: sharp drop, then a gentle run-out
     A(-30, 4.6, 28), A(+30, 4.6, 28),   # chicane
     S(60, free=True),
     A(+90, 6.0, 32),
@@ -138,7 +140,7 @@ COURSES[2] = dict(name="NEON SPIRE", shape="city blocks: a stepped staircase of 
     A(+45, 4.0, 36),
     A(-45, 4.0, 36),
     A(+90, 5.2, 40, hill=1200),
-    S(80, hill=-1200),
+    S(80, hill=-1200, pad=0, padf=0.0),   # last-stretch pad at the start of the final straight (60 segs before the line)
 ])
 
 COURSES[3] = dict(name="SKYLOOP", shape="teardrop: two converging barrel straights, a tight hairpin at the point, a twisting complex at the fat end",
@@ -154,7 +156,7 @@ COURSES[3] = dict(name="SKYLOOP", shape="teardrop: two converging barrel straigh
     A(+60, 5.6, 40, hill=-1400),
     R(52, 60, 52, -1.00),
     A(+90, 4.6, 48),
-    S(60, free=True),
+    S(60, free=True, hill=1500, drop=(36, 1500, "tail")),   # long climb, sharp drop
     A(-35, 5.0, 30, hill=1800), A(+35, 5.0, 30, hill=-1800),
     S(50, free=True),
     S(110),
@@ -162,7 +164,7 @@ COURSES[3] = dict(name="SKYLOOP", shape="teardrop: two converging barrel straigh
     S(40),
     A(+160, 6.2, 44, hill=1500),     # the hairpin
     R(72, 60, 72, 0.95, hill=-1500),
-    S(70),
+    S(70, pad=0, padf=0.72),         # last-stretch pad, ~100 segs before the line
 ])
 
 COURSES[4] = dict(name="REEF RUSH", shape="snail: a huge three-quarter carousel round the reef bowl, a slalom tail out to one side",
@@ -182,7 +184,7 @@ COURSES[4] = dict(name="REEF RUSH", shape="snail: a huge three-quarter carousel 
     A(+90, 4.8, 48, hill=1200),      # ... and back
     S(100, hill=-1200, pad=0),
     A(-24, 3.0, 44), A(+24, 3.0, 44),
-    S(80),
+    S(80, pad=0, padf=0.66),         # last-stretch pad, ~100 segs before the line (REEF RUSH)
 ])
 
 COURSES[5] = dict(name="ORBIT RUN", shape="boot: barrel straight, hairpin, barrel back straight, a dogleg down and a long barrel climb home",
@@ -201,14 +203,14 @@ COURSES[5] = dict(name="ORBIT RUN", shape="boot: barrel straight, hairpin, barre
     A(-36, 4.8, 36), A(+36, 4.8, 36),    # debris slalom
     S(60, hill=2000),
     A(+100, 4.2, 48, hill=-2000),
-    S(80, pad=-1),
+    S(80, pad=-1, hill=1400, drop=(34, 1400, "tail")),   # climb, sharp drop
     A(+60, 3.6, 48, hill=1500),
     S(60, hill=-1500, free=False),
     S(110, free=False),
     B(1),
     S(40),
     A(+90, 4.6, 48),
-    S(60),
+    S(60, pad=0, padf=0.72),         # last-stretch pad, ~100 segs before the line (ORBIT RUN)
 ])
 
 COURSES[6] = dict(name="MOO MEADOWS", shape="rounded rectangle with a lazy esses side and a dip",
@@ -221,13 +223,48 @@ COURSES[6] = dict(name="MOO MEADOWS", shape="rounded rectangle with a lazy esses
     S(80, hill=1400, pad=1),
     A(+90, 3.4, 48, hill=-1400),
     S(100, hill=1400, free=True, pad=-1),
-    S(60, hill=-1400),
+    S(60, hill=-400, drop=(44, 1000, "head")),   # mild drop off the crest
     A(+90, 3.8, 48),
     S(60, hill=1600),
     A(-30, 2.4, 44, hill=-1600), A(+30, 2.4, 44),
     S(60, pad=0),
     A(+90, 3.2, 48, hill=1000),
-    S(80, hill=-1000),
+    S(80, hill=-1000, pad=0, padf=0.55),   # last-stretch pad, ~100 segs before the line
+])
+
+# Course 7 winds round more than once: turns=2 means its bends add up to 720 degrees (the
+# spiral dive overlaps itself in plan view, a whole loop lower).  bridge = height difference
+# (world units) above which two stretches of road may cross or touch in plan view (one passes
+# over the other); mmz = how far up the minimap (in plan-view segment units per world unit of
+# height) the outline is shifted by the road's height: a slight oblique view, so the spiral
+# reads as a coil instead of one circle drawn twice (tools/preview/mmcheck.lua applies the same).
+COURSES[7] = dict(name="STAR FRONT", shape="light bulb: a descending 1.5-turn spiral dive at the far end, two sharp drops, a barrel run",
+    old=5300, k=0.0020, turns=2, bridge=2400, mmz=0.007, bk=0.125, pieces=[
+    S(70, pad=0),
+    A(+90, 4.2, 44),
+    S(140, hill=3600),                       # climb
+    A(-45, 4.6, 36), A(+45, 4.6, 36),        # wreck slalom
+    S(90, hill=1800, pad=1),
+    S(44, hill=-2400, free=False),           # SHARP DROP 1
+    A(+70, 4.8, 44),
+    S(60),
+    S(110, free=False),
+    B(-1),
+    S(40),
+    A(-50, 4.0, 40, hill=1800),
+    S(130, hill=3800, pad=0),                # long climb to the top of the spiral
+    S(50, free=False),
+    A(+540, 4.6, 48, hill=-9800),            # THE SPIRAL: one and a half turns, a steady dive
+    S(80, pad=-1),
+    A(-50, 4.6, 40, hill=1800),
+    S(100, hill=1800),
+    S(40, hill=-2600, free=False),           # SHARP DROP 2
+    A(+90, 5.0, 44),
+    S(60, hill=1600),
+    A(-30, 4.0, 36), A(+30, 4.0, 36),
+    A(+30, 4.4, 40, hill=-1400),
+    S(200),
+    S(140, pad=0, free=False),               # final stretch: a strip ~85 segments before the line, to fight back on
 ])
 
 # ---------------------------------------------------------------------------
@@ -318,8 +355,9 @@ def solve(course, k, target, fixed=None):
     (u_i = direction of straight i).  Linear: the arcs' displacement does not depend on
     the straights.  Returns {piece index: d_i}."""
     tot = sum(p["deg"] for p in course["pieces"] if p["t"] == "A")
-    assert abs(abs(tot) - 360) < 1e-6, "%s: turns add up to %g, not +-360" % (course["name"], tot)
-    hl = sum(p.get("hill", 0) for p in course["pieces"])
+    T = 360 * course.get("turns", 1)
+    assert abs(abs(tot) - T) < 1e-6, "%s: turns add up to %g, not +-%d" % (course["name"], tot, T)
+    hl = sum(p.get("hill", 0) - (p["drop"][1] if p.get("drop") else 0) for p in course["pieces"])
     assert hl == 0, "%s: hills add up to %d, not 0 (the lap must join up; no Track.close)" % (course["name"], hl)
     fixed = fixed or {}
     segs, plan = lay(course, k, fixed)
@@ -365,7 +403,7 @@ def build(course, verbose=False):
     length) so the lap closes at the old length."""
     target = course["old"] * course.get("lenf", 1.0)
     th = sum(math.radians(abs(p["deg"])) for p in course["pieces"] if p["t"] == "A")
-    k = th / course["oldsum"] * course.get("kf", 1.0)
+    k = course["k"] if "k" in course else th / course["oldsum"] * course.get("kf", 1.0)
     d = solve(course, k, target)
     deltas = {pi: round(v) for pi, v in d.items()}
     wild = max(abs(v) for v in deltas.values()) > 4 * MAX_SEGS
@@ -377,7 +415,8 @@ def build(course, verbose=False):
     w = max(xs) - min(xs); hh = max(ys) - min(ys)
     resid = math.hypot(xs[-1], ys[-1])
     size = max(w, hh)
-    herr = math.degrees(h) - (360 if h > 0 else -360)
+    T = 360 * course.get("turns", 1)
+    herr = math.degrees(h) - (T if h > 0 else -T)
     errs = []
     if wild: errs.append("closure needs absurd straights (free ones nearly parallel?)")
     if resid > 0.01 * size or abs(herr) > 0.5:
@@ -391,7 +430,21 @@ def build(course, verbose=False):
     return dict(k=k, n=n, frees=frees, segs=segs, plan=plan, resid=resid, size=size, herr=herr, errs=errs)
 
 # ---------------------------------------------------------------------------
-def crossings(px, py, step=3):
+def heights(plan, n):
+    """road height at the start of every segment (and the end), exactly as Track.sec / Track.barrel lay it"""
+    hs = [0.0] * (n + 1)
+    y = 0.0
+    for (p, E, H, Lv, cv, st) in plan:
+        tot = E + H + Lv
+        hill = p.get("hill", 0) if p["t"] != "B" else 0
+        for i in range(tot):
+            hs[st + i] = y + hill * ease(i / tot)
+        y += hill
+    hs[n] = y
+    return hs
+
+def crossings(px, py, step=3, hz=None, sep=None):
+    """self-crossings of the outline; with heights hz, crossings more than `sep` apart in height are bridges"""
     P = list(range(0, len(px) - 1, step))
     pts = [(px[i], py[i]) for i in P] + [(px[-1], py[-1])]
     def ccw(a, b, c): return (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0])
@@ -403,11 +456,14 @@ def crossings(px, py, step=3):
             if i == 0 and j == m - 1: continue
             c, d = pts[j], pts[j + 1]
             if max(c[0], d[0]) < minx or min(c[0], d[0]) > maxx or max(c[1], d[1]) < miny or min(c[1], d[1]) > maxy: continue
-            if ccw(a, b, c) * ccw(a, b, d) < 0 and ccw(c, d, a) * ccw(c, d, b) < 0: n += 1
+            if ccw(a, b, c) * ccw(a, b, d) < 0 and ccw(c, d, a) * ccw(c, d, b) < 0:
+                if hz is not None and abs(hz[min(i * step, len(hz) - 1)] - hz[min(j * step, len(hz) - 1)]) > sep: continue
+                n += 1
     return n
 
-def clearance(px, py, gap):
-    """smallest distance between two points of the line more than `gap` segments apart"""
+def clearance(px, py, gap, hz=None, sep=None):
+    """smallest distance between two points of the line more than `gap` segments apart (with
+    heights hz: and less than `sep` apart in height)"""
     N = len(px) - 1
     best = 1e9
     idx = list(range(0, N, 4))
@@ -415,17 +471,20 @@ def clearance(px, py, gap):
         for j in idx[ii + 1:]:
             d = j - i
             if d < gap or N - d < gap: continue
+            if hz is not None and abs(hz[i] - hz[j]) > sep: continue
             e = math.hypot(px[i] - px[j], py[i] - py[j])
             if e < best: best = e
     return best
 
-def orient(xs, ys):
-    """rotation (applied about the origin) that makes the outline biggest in the HUD box"""
+def orient(xs, ys, hz=None, mmz=0.0):
+    """rotation (applied about the origin) that makes the outline biggest in the HUD box
+    (hz / mmz: the oblique height shift of minimap(), applied after the rotation)"""
     best = None
     for deg in range(0, 360, 2):
         a = math.radians(deg); ca, sa = math.cos(a), math.sin(a)
         rx = [x * ca - y * sa for x, y in zip(xs, ys)]
         ry = [x * sa + y * ca for x, y in zip(xs, ys)]
+        if hz: ry = [v - mmz * z for v, z in zip(ry, hz)]
         sc = min(BOX_W / (max(rx) - min(rx)), BOX_H / (max(ry) - min(ry)))
         if best is None or sc > best[0] + 1e-9:
             best = (sc, a, (max(rx) + min(rx)) / 2, (max(ry) + min(ry)) / 2)
@@ -468,12 +527,14 @@ def seg_dist(px, py, ax, ay, bx, by):
     t = 0 if L == 0 else max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / L))
     return math.hypot(ax + dx * t - px, ay + dy * t - py)
 
-def minimap(r):
+def minimap(r, mmz=0.0):
     xs, ys, _ = integrate(r["segs"], r["k"])
-    sc, a, cx, cy = orient(xs, ys)
+    hz = heights(r["plan"], r["n"]) if mmz else None
+    sc, a, cx, cy = orient(xs, ys, hz, mmz)
     ca, sa = math.cos(a), math.sin(a)
     X = [((x * ca - y * sa) - cx) * sc for x, y in zip(xs, ys)]
-    Y = [((x * sa + y * ca) - cy) * sc for x, y in zip(xs, ys)]
+    if hz: Y = [((x * sa + y * ca) - mmz * z - cy) * sc for x, y, z in zip(xs, ys, hz)]
+    else: Y = [((x * sa + y * ca) - cy) * sc for x, y in zip(xs, ys)]
     N = r["n"]
     best = None
     for beta in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0):
@@ -515,12 +576,21 @@ def emit_course(c, course, r):
         hill = p.get("hill", 0)
         t = p["t"]
         if t == "S":
-            if hill:
+            if p.get("drop"):
+                dl = min(p["drop"][0], H // 2)
+                a, b = (dl, H - dl) if p["drop"][2] == "head" else (H - dl, dl)
+                if p["drop"][2] == "head":
+                    L.append("    Track.sec(0, %s, 0, 0, %d, 0)   -- sharp drop" % (half(dl), -p["drop"][1]))
+                    L.append("    Track.sec(0, %s, 0, 0, %d, 0)" % (half(H - dl), hill))
+                else:
+                    L.append("    Track.sec(0, %s, 0, 0, %d, 0)" % (half(H - dl), hill))
+                    L.append("    Track.sec(0, %s, 0, 0, %d, 0)   -- sharp drop" % (half(dl), -p["drop"][1]))
+            elif hill:
                 L.append("    Track.sec(0, %s, 0, 0, %d, 0)" % (half(H), hill))
             else:
                 L.append("    Track.straight(%s)" % half(H))
             if p["pad"] is not None:
-                pads.append((st + int(H * 0.4), p["pad"]))
+                pads.append((st + int(H * p.get("padf", 0.4)), p["pad"]))
         elif t == "R":
             L.append("    Track.sec(%s, %s, %s, 0, %d, %.2f)" % (half(E), half(H), half(Lv), hill, p["bank"]))
             if p["pad"] is not None:
@@ -541,7 +611,7 @@ def write_lua(R, dest):
            "-- Each Track.layout_courseN() lays down one closed course (curve, bank, hills, its own boost",
            "-- pads); Track.build_courseN() adds decoration, signs and the theme.",
            "-- k: in-game curve value -> map heading change per segment (radians); see tools/gen_courses.py.", ""]
-    for c in range(7):
+    for c in range(len(COURSES)):
         out += emit_course(c, COURSES[c], R[c]) + [""]
     open(os.path.join(dest, "courses_gen.lua"), "w").write("\n".join(out))
     mm = ["-- Generated by tools/gen_courses.py -- do not edit.",
@@ -549,7 +619,7 @@ def write_lua(R, dest):
           "-- MM_TDATA[c] = lap fraction of each point, MM_BDATA[c][b+1] = last point at or before",
           "-- lap fraction b/MM_NB (so Hud.mm_pos needs no search).",
           "MM_DATA = {}", "MM_TDATA = {}", "MM_BDATA = {}", "MM_NPTS = %d" % PTS, "MM_NB = %d" % NB]
-    for c in range(7):
+    for c in range(len(COURSES)):
         r = R[c]
         v = []
         for x, y in zip(r["mm_X"], r["mm_Y"]):
@@ -566,9 +636,9 @@ def preview(R, path):
         print("(no Pillow: preview skipped)"); return
     S_ = 4          # px per minimap px
     cw, ch = int(BOX_W * S_) + 60, int(BOX_H * S_) + 80
-    img = Image.new("RGB", (cw * 4, ch * 2), (20, 18, 34))
+    img = Image.new("RGB", (cw * 4, ch * 2 + 50), (20, 18, 34))
     d = ImageDraw.Draw(img)
-    for c in range(7):
+    for c in range(len(COURSES)):
         r = R[c]
         ox, oy = (c % 4) * cw + cw // 2, (c // 4) * ch + ch // 2 + 10
         pts = [(ox + x * S_, oy + y * S_) for x, y in zip(r["X"], r["Y"])]
@@ -589,7 +659,7 @@ def preview(R, path):
         d.line([pts[0], q], fill=(255, 40, 40), width=3)
         d.rectangle([ox - BOX_W * S_ / 2, oy - BOX_H * S_ / 2, ox + BOX_W * S_ / 2, oy + BOX_H * S_ / 2], outline=(90, 80, 130))
         d.text((ox - cw // 2 + 8, oy - ch // 2 - 4), "%d %s  N=%d (was %d)  k=%.5f" % (c, COURSES[c]["name"], r["n"], COURSES[c]["old"], r["k"]), fill=(255, 255, 255))
-    d.text((3 * cw + 10, ch + 20), "orange = right-hand curve, cyan = left\nwhite = minimap polyline (%d pts)\nred ring = start, line = direction" % PTS, fill=(255, 255, 255))
+    d.text((10, 2 * ch + 4), "orange = right-hand curve, cyan = left\nwhite = minimap polyline (%d pts)\nred ring = start, line = direction" % PTS, fill=(255, 255, 255))
     img.save(path)
     print("preview:", path)
 
@@ -600,13 +670,18 @@ def main():
     if "--json" in a: js = a[a.index("--json") + 1]
     R = {}
     ok = True
-    for c in range(7):
+    for c in range(len(COURSES)):
         co = COURSES[c]
         r = build(co)
-        minimap(r)
+        minimap(r, co.get("mmz", 0.0))
         xs, ys, _ = integrate(r["segs"], r["k"])
-        r["cross"] = crossings(xs, ys)
-        r["clear"] = clearance(xs, ys, 160) / r["size"]
+        if "bridge" in co:
+            hz = heights(r["plan"], r["n"])
+            r["cross"] = crossings(xs, ys, 3, hz, co["bridge"])
+            r["clear"] = clearance(xs, ys, 160, hz, co["bridge"]) / r["size"]
+        else:
+            r["cross"] = crossings(xs, ys)
+            r["clear"] = clearance(xs, ys, 160) / r["size"]
         R[c] = r
         cv = [abs(v) for v in r["segs"] if abs(v) > 0.4]
         cv.sort()
@@ -624,7 +699,8 @@ def main():
     write_lua(R, dest)
     print("wrote", dest + "/courses_gen.lua and minimap_gen.lua")
     preview(R, png)
-    json.dump({str(c): dict(k=R[c]["k"], h0=R[c]["h0"], sc=R[c]["mm_sc"], cx=R[c]["mm_cx"], cy=R[c]["mm_cy"], n=R[c]["n"])
+    json.dump({str(c): dict(k=R[c]["k"], h0=R[c]["h0"], sc=R[c]["mm_sc"], cx=R[c]["mm_cx"], cy=R[c]["mm_cy"], n=R[c]["n"],
+                                 turns=COURSES[c].get("turns", 1), mmz=COURSES[c].get("mmz", 0.0))
                for c in R}, open(js, "w"), indent=1)
     if not ok: sys.exit(1)
 

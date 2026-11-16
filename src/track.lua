@@ -70,6 +70,9 @@ TH_GR1_R = 0; TH_GR1_G = 0; TH_GR1_B = 0
 TH_GR2_R = 0; TH_GR2_G = 0; TH_GR2_B = 0
 TH_FOG_R = 0; TH_FOG_G = 0; TH_FOG_B = 0
 TH_WINDMILLS = 0       -- 1 = spin sails over the backdrop's windmills (MOO MEADOWS)
+TH_BATTLE = 0          -- 1 = the staged space battle over the backdrop (STAR FRONT, Road.draw_battle)
+TH_BGTEX = 0           -- texture of the backdrop strip (TEX_B; TEX_MAIN for STAR FRONT) ...
+TH_BGWR = 0            -- ... and the scratch region its window is drawn through on that texture
 TH_ROADSET = 0         -- which baked road strip set (REGION_ROAD_<set>_<parity>)
 TH_RD1 = 0             -- asphalt shade, even stripes
 TH_RD2 = 0             -- asphalt shade, odd stripes
@@ -90,6 +93,8 @@ COURSE_BLURB[3] = "EXPERT - the road rolls, even on the straights"
 COURSE_BLURB[4] = "MEDIUM - underwater swells and sweeping bends"
 COURSE_BLURB[5] = "HARD  - deep space, barrel rolls"
 COURSE_BLURB[6] = "EASY  - cows, hay and gentle hills"
+COURSE_NAME[7] = "STAR FRONT"
+COURSE_BLURB[7] = "EXPERT - a space battle and a spiral dive"
 
 PROP_OFF = {}          -- lateral distance (half-road units) a prop of each kind stands at
 PROP_JS  = {}          -- extra scatter: each segment pushes a prop out by 0..4 * PROP_JS[kind]
@@ -486,6 +491,38 @@ function Track.build_course6()
     TH_ROADSET = 6; TH_RD1 = 82; TH_RD2 = 74
 end
 
+function Track.build_course7()
+    -- STAR FRONT: through the battle line.  A barrel run, two sharp drops, and
+    -- the spiral dive: one and a half turns going steadily down, banked in.
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course7()
+    Track.decorate(PROP_WRECK, PROP_ASTEROID, PROP_MINE, 3, 0.42)
+    Track.signs()
+    -- the spiral would be a thousand segments of solid chevrons: keep every third
+    for i = 4, TRK_N - 1, 4 do
+        local p = TRK_PROP[i]
+        if TRK_CURVE[i] >= 4.5 and (p // 64) % 64 == PROP_CHEVRON_R and (i // 4) % 3 ~= 0 then
+            local q = 0
+            if (i // 4) % 3 == 2 then q = PROP_ASTEROID end
+            TRK_PROP[i] = (p // 4096) * 4096 + q * 64 + p % 64
+        end
+    end
+    TH_BACKDROP = REGION_BG_FRONT; TH_BGTEX = TEX_MAIN; TH_BGWR = REGION_BGWIN_M
+    TH_BATTLE = 1
+    Road.init_battle()
+    TH_SUN = 1; TH_VOID = 1; TH_STARS = 1
+    TH_SUN_REG = REGION_MOON_BROKEN; TH_SUN_U = 140; TH_SUN_V = -60; TH_SUN_S = 1.0
+    TH_DR_N = 6; TH_DR_A = REGION_FIGHTER_A0; TH_DR_B = REGION_FIGHTER_E; TH_DR_SC = 1.0
+    TH_DR_VA = 6.0; TH_DR_VB = 6.8; TH_DR_BOB = 4
+    TH_SKY0_R = 10;  TH_SKY0_G = 6;   TH_SKY0_B = 34
+    TH_SKY1_R = 34;  TH_SKY1_G = 18;  TH_SKY1_B = 78
+    TH_SKY2_R = 96;  TH_SKY2_G = 34;  TH_SKY2_B = 110
+    TH_GR1_R = 10;  TH_GR1_G = 6;   TH_GR1_B = 26
+    TH_GR2_R = 8;   TH_GR2_G = 4;   TH_GR2_B = 20
+    TH_FOG_R = 90;  TH_FOG_G = 40;  TH_FOG_B = 110
+    TH_ROADSET = 5; TH_RD1 = 78; TH_RD2 = 70
+end
+
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
 -- Course loading, in phases.  Track.load_begin(c) starts a load; each
 -- Track.load_step() runs one phase (returns 1 while more remain, 0 when the
@@ -540,6 +577,7 @@ function Track.load_step()
     end
     if TRK_PH == 2 then
         TH_WINDMILLS = 0
+        TH_BATTLE = 0; TH_BGTEX = TEX_B; TH_BGWR = REGION_BGWIN
         TRK_N = 0
         TRK_Y = 0
         TRK_SEED = 1
@@ -562,12 +600,29 @@ function Track.load_step()
             Track.build_course4()
         elseif c == 5 then
             Track.build_course5()
-        else
+        elseif c == 6 then
             Track.build_course6()
+        else
+            Track.build_course7()
         end
-        -- night and space: white streaks (dark ones vanish against the sky and road)
-        if c == 2 or c == 3 or c == 5 then
-            TH_SL_COL = rgba(255, 255, 255, 150); TH_SL_COLB = rgba(255, 255, 255, 235)
+        -- speed-line ink per theme: pale tints on the dark skies and the deep
+        -- teal reef, dark inks on the bright courses
+        if c == 0 then
+            TH_SL_COL = rgba(24, 12, 64, 150); TH_SL_COLB = rgba(24, 12, 64, 235)
+        elseif c == 1 then
+            TH_SL_COL = rgba(40, 8, 36, 150); TH_SL_COLB = rgba(40, 8, 36, 235)
+        elseif c == 2 then
+            TH_SL_COL = rgba(255, 224, 250, 150); TH_SL_COLB = rgba(255, 224, 250, 240)
+        elseif c == 3 then
+            TH_SL_COL = rgba(214, 232, 255, 150); TH_SL_COLB = rgba(214, 232, 255, 240)
+        elseif c == 4 then
+            TH_SL_COL = rgba(226, 255, 255, 150); TH_SL_COLB = rgba(226, 255, 255, 240)
+        elseif c == 5 then
+            TH_SL_COL = rgba(240, 218, 255, 150); TH_SL_COLB = rgba(240, 218, 255, 240)
+        elseif c == 7 then
+            TH_SL_COL = rgba(220, 240, 255, 150); TH_SL_COLB = rgba(255, 236, 200, 240)
+        else
+            TH_SL_COL = rgba(8, 36, 60, 150); TH_SL_COLB = rgba(8, 36, 60, 235)
         end
         Track.warn_barrels()
         TRK_LEN = TRK_N * SEG_LEN

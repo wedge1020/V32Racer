@@ -33,6 +33,8 @@ function Audio.play_music(track)
         music.play(MUSIC6, 0, true, v)
     elseif track == 7 then
         music.play(MUSIC7, 0, true, v)
+    elseif track == 8 then
+        music.play(MUSIC8, 0, true, v)
     else
         music.play(MUSIC4, 0, true, v)
     end

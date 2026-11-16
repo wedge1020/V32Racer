@@ -70,6 +70,7 @@ local ROLL_SMOOTH   = 0.18     -- per-frame easing of the camera roll
 -- Road.set_quality(); the auto-governor in Game steps down when frames drop.
 -- ----------------------------------------------------------------------------
 local REGION_BGWIN  = 60       -- scratch region: a window of the backdrop strip
+local REGION_BGWIN_M = 99      -- the same on TEX_MAIN (STAR FRONT's strip; main-sheet ids stay below 99)
 local MAX_DRAW      = 130      -- size of the per-frame arrays
 local QUALITY_COUNT = 3
 local FOG_LAYERS    = 5
@@ -93,7 +94,7 @@ local HIT_X         = 0.30     -- lateral overlap (half-road units)
 -- Courses and music slots.  Course N plays music track N (assets/music/trackNN.*);
 -- track 0 is the title / menu music.
 -- ----------------------------------------------------------------------------
-local COURSE_COUNT  = 7
+local COURSE_COUNT  = 8
 local MAX_SEGS      = 5800     -- the arrays are sized for the longest course
 local LEN_SCALE     = 2.0      -- every course section is built this many times longer (lap length)
 

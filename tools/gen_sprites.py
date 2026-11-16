@@ -1061,6 +1061,271 @@ def d_bg_country(w, h):
     return c.finish()
 
 # ----------------------------------------------------------------------------
+# STAR FRONT (space battle): a deep-space backdrop with a distant fleet line,
+# capital ships, beams and explosion frames for the staged battle drawn over it
+# (Road.draw_battle), fighters for the drifting layer, a shattered moon, and
+# wreckage / mines for the roadside.
+# ----------------------------------------------------------------------------
+def _star4(c, x, y, r, col, thin=0.18):
+    """four-point anime sparkle"""
+    c.poly([(x - r, y), (x - r * thin, y - r * thin), (x, y - r), (x + r * thin, y - r * thin),
+            (x + r, y), (x + r * thin, y + r * thin), (x, y + r), (x - r * thin, y + r * thin)], col)
+
+def _ship_sil(c, x, y, L, face, col, lit):
+    """tiny capital-ship silhouette for the far fleet line (face +1 = bow right)"""
+    f = face
+    hh = L * 0.16
+    c.poly([(x - f * L * 0.5, y - hh), (x + f * L * 0.25, y - hh), (x + f * L * 0.5, y + hh * 0.2),
+            (x + f * L * 0.2, y + hh), (x - f * L * 0.5, y + hh)], col)
+    c.rect(x - f * L * 0.12 - 1.5, y - hh - 4, x - f * L * 0.12 + 1.5, y - hh, col)       # bridge
+    for k in range(3):
+        xx = x - f * L * (0.3 - k * 0.18)
+        c.rect(xx, y - 0.6, xx + 1.2, y + 0.6, lit)
+    c.ell(x - f * L * 0.5 - 1.6, y - 1.6, x - f * L * 0.5 + 1.6, y + 1.6, (120, 230, 255, 255))   # engine
+
+def d_bg_front(w, h):
+    """Anime deep-space backdrop: banded nebula, stars, a distant fleet line with glints,
+    a ring station, and a dark debris field along the horizon."""
+    import random
+    r = random.Random(71)
+    c = Canvas(w, h)
+    # nebula bands: flat, hard-edged ribbons (posterised later by the strip itself)
+    bands = (((170, 50, 170, 165), 0.16, 10, 90.0), ((255, 128, 80, 150), 0.34, 6, 70.0),
+             ((70, 170, 240, 150), 0.48, 9, 110.0), ((230, 80, 180, 130), 0.62, 5, 55.0))
+    for k, (col, yc, th, per) in enumerate(bands):
+        ph = r.uniform(0, 6.28)
+        top = [(x, h * yc + 6 * math.sin(2 * math.pi * x * 3 / w + ph) + 3 * math.sin(2 * math.pi * x * 7 / w + k)) for x in range(0, w + 8, 8)]
+        bot = [(x, y + th + 4 * math.sin(2 * math.pi * x * 5 / w + ph * 1.7)) for x, y in reversed(top)]
+        c.poly(top + bot, col)
+    for i in range(110):
+        x, y = r.random() * w, r.random() * h * 0.7
+        s = r.choice([0.8, 1.0, 1.0, 1.4])
+        c.ell(x, y, x + s, y + s, (255, 255, 255, r.randint(140, 255)))
+    for i in range(10):
+        _star4(c, r.random() * w, r.uniform(4, h * 0.5), r.uniform(2.5, 4.5), (255, 255, 255, 230))
+    # the ring station (wraps nowhere: x 690)
+    sx, sy = 690, 44
+    for (rr, col, wd) in ((30, (40, 26, 70, 255), 6), (30, (110, 96, 170, 255), 3)):
+        c.d.ellipse([(sx - rr) * SS, (sy - rr * 0.42) * SS, (sx + rr) * SS, (sy + rr * 0.42) * SS], outline=col, width=int(wd * SS))
+    c.rect(sx - 3, sy - 22, sx + 3, sy + 22, (40, 26, 70, 255))
+    c.rect(sx - 1.5, sy - 20, sx + 1.5, sy + 20, (110, 96, 170, 255))
+    for k in range(6):
+        a = k * math.pi / 3
+        c.ell(sx + 30 * math.cos(a) - 1, sy + 12.6 * math.sin(a) - 1, sx + 30 * math.cos(a) + 1, sy + 12.6 * math.sin(a) + 1, (255, 230, 120, 255))
+    # the far fleet line: allies (bow right) on one side, the enemy (bow left) on the other
+    for i in range(26):
+        x = (i + 0.5) * w / 26 + r.uniform(-12, 12)
+        face = 1 if (x % w) < w * 0.5 else -1
+        L = r.uniform(14, 30)
+        y = h * r.uniform(0.60, 0.76)
+        col = (52, 36, 96, 255) if face > 0 else (78, 30, 64, 255)
+        lit = (255, 236, 150, 255) if face > 0 else (140, 255, 170, 255)
+        _ship_sil(c, x, y, L, face, col, lit)
+    for i in range(7):                                           # distant hits on the line
+        x = r.random() * w; y = h * r.uniform(0.58, 0.74)
+        c.ell(x - 4, y - 4, x + 4, y + 4, (255, 150, 60, 200))
+        _star4(c, x, y, 7, (255, 250, 220, 255))
+    # debris field on the horizon
+    ys = periodic_height(w, (5, 11, 19), h * 0.88, h * 0.05, 73)
+    c.poly([(x, ys[x]) for x in range(0, w, 4)] + [(w, ys[0]), (w, h), (0, h)], (26, 16, 48, 255))
+    for i in range(40):
+        x = r.random() * w; y = ys[int(x) % w] - r.uniform(0, 5); s = r.uniform(2, 5)
+        c.poly([(x - s, y), (x - s * 0.3, y - s * 0.8), (x + s, y - s * 0.3), (x + s * 0.4, y + s * 0.5)], (40, 28, 70, 255))
+    return c.finish()
+
+def d_cruiser(w, h):
+    """allied battlecruiser, side view, bow to the right"""
+    c = Canvas(w, h)
+    my = h * 0.56
+    hull = (226, 232, 246); dark = (150, 162, 196); blue = (52, 102, 214); red = (224, 46, 62)
+    c.poly([(10, my - 9), (w * 0.62, my - 11), (w - 4, my - 2), (w * 0.70, my + 9), (14, my + 11), (4, my)], hull)
+    c.poly([(14, my + 2), (w * 0.70, my + 2), (w * 0.86, my + 3), (w * 0.70, my + 9), (14, my + 11)], dark)
+    c.poly([(w * 0.22, my - 1.5), (w * 0.86, my - 1.5), (w * 0.92, my + 1.2), (w * 0.22, my + 1.2)], blue)
+    c.poly([(w * 0.30, my - 10), (w * 0.38, my - 22), (w * 0.50, my - 22), (w * 0.54, my - 11)], hull)        # bridge
+    c.rect(w * 0.40, my - 19, w * 0.49, my - 16, (90, 220, 255))
+    c.rect(w * 0.44, my - 28, w * 0.45, my - 22, dark)
+    for gx in (0.58, 0.68):                                                                                   # main turrets
+        c.rect(w * gx - 5, my - 15, w * gx + 5, my - 10, dark, 1.5)
+        c.rect(w * gx, my - 14, w * gx + 16, my - 12.4, hull)
+    c.poly([(w - 4, my - 2), (w - 18, my - 4), (w - 18, my + 1)], red)
+    for ey in (-6, 2):                                                                                        # engines
+        c.rect(2, my + ey - 1, 12, my + ey + 5, dark, 1)
+        c.ell(-3, my + ey - 1, 5, my + ey + 5, (120, 236, 255))
+    c.poly([(16, my - 9), (34, my - 9), (24, my - 18), (18, my - 18)], red)                                    # tail fin
+    return c.finish()
+
+def d_dread(w, h):
+    """enemy dreadnought, side view, bow to the left: dark, spiked, green-lit"""
+    c = Canvas(w, h)
+    my = h * 0.52
+    hull = (92, 30, 62); dark = (54, 18, 44); edge = (160, 52, 92); glow = (110, 255, 160)
+    c.poly([(4, my), (w * 0.25, my - 12), (w * 0.62, my - 14), (w - 6, my - 8), (w - 2, my + 6),
+            (w * 0.60, my + 15), (w * 0.22, my + 10)], hull)
+    c.poly([(4, my), (w * 0.22, my + 10), (w * 0.60, my + 15), (w - 2, my + 6), (w * 0.5, my + 4)], dark)
+    c.poly([(w * 0.30, my - 12), (w * 0.40, my - 26), (w * 0.46, my - 13)], edge)                            # spikes
+    c.poly([(w * 0.55, my - 13), (w * 0.70, my - 24), (w * 0.68, my - 11)], edge)
+    c.poly([(w * 0.42, my + 12), (w * 0.52, my + h * 0.46), (w * 0.58, my + 14)], edge)
+    c.poly([(4, my), (w * 0.14, my - 4), (w * 0.14, my + 4)], edge)                                           # ram
+    for k in range(5):
+        x = w * (0.28 + k * 0.1)
+        c.rect(x, my - 3, x + 6, my - 1.5, glow)
+    c.ell(w * 0.16, my - 4, w * 0.22, my + 1, glow)                                                          # the eye
+    c.ell(w * 0.175, my - 3, w * 0.195, my, (240, 255, 240))
+    for ey in (-6, 3):
+        c.ell(w - 8, my + ey - 1, w + 2, my + ey + 5, (255, 90, 70))
+    return c.finish()
+
+def d_beam(core, glow):
+    def f(w, h):
+        c = Canvas(w, h)
+        cy = h / 2.0
+        c.poly([(0, cy - 1), (6, cy - h * 0.48), (w, cy - h * 0.40), (w, cy + h * 0.40), (6, cy + h * 0.48), (0, cy + 1)], glow + (150,))
+        c.poly([(0, cy), (8, cy - h * 0.26), (w, cy - h * 0.22), (w, cy + h * 0.22), (8, cy + h * 0.26)], glow + (255,))
+        c.poly([(2, cy), (10, cy - h * 0.12), (w, cy - h * 0.10), (w, cy + h * 0.10), (10, cy + h * 0.12)], core + (255,))
+        return c.finish()
+    return f
+
+def d_expl(phase):
+    """anime explosion, four frames: flash, bloom, fireball + shock ring, smoke and debris"""
+    def f(w, h):
+        import random
+        r = random.Random(40 + phase)
+        c = Canvas(w, h)
+        cx, cy = w / 2.0, h / 2.0
+        if phase == 0:
+            c.ell(cx - 12, cy - 12, cx + 12, cy + 12, (255, 220, 120, 140))
+            for k in range(8):
+                a = k * math.pi / 4 + 0.2
+                L = 30 if k % 2 == 0 else 18
+                c.poly([(cx + math.cos(a) * L, cy + math.sin(a) * L), (cx + math.cos(a + 0.5) * 4, cy + math.sin(a + 0.5) * 4),
+                        (cx + math.cos(a - 0.5) * 4, cy + math.sin(a - 0.5) * 4)], (255, 255, 230, 255))
+            c.ell(cx - 7, cy - 7, cx + 7, cy + 7, (255, 255, 255, 255))
+        elif phase == 1:
+            for k in range(7):
+                a = k * 2 * math.pi / 7 + r.uniform(-0.2, 0.2)
+                L = r.uniform(24, 31)
+                c.poly([(cx + math.cos(a) * L, cy + math.sin(a) * L), (cx + math.cos(a + 0.42) * 12, cy + math.sin(a + 0.42) * 12),
+                        (cx + math.cos(a - 0.42) * 12, cy + math.sin(a - 0.42) * 12)], (255, 150, 50, 255))
+            c.ell(cx - 19, cy - 19, cx + 19, cy + 19, (255, 196, 60, 255))
+            c.ell(cx - 13, cy - 14, cx + 12, cy + 11, (255, 250, 190, 255))
+            c.ell(cx - 7, cy - 8, cx + 6, cy + 5, (255, 255, 255, 255))
+        elif phase == 2:
+            c.d.ellipse([(cx - 30) * SS, (cy - 30) * SS, (cx + 30) * SS, (cy + 30) * SS], outline=(255, 255, 255, 220), width=int(2 * SS))
+            for k in range(9):
+                a = r.uniform(0, 6.28); d = r.uniform(10, 16); rr = r.uniform(8, 12)
+                x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+                c.ell(x - rr, y - rr, x + rr, y + rr, (230, 80, 40, 255))
+            c.ell(cx - 18, cy - 18, cx + 18, cy + 18, (255, 140, 40, 255))
+            c.ell(cx - 11, cy - 12, cx + 10, cy + 8, (255, 220, 90, 255))
+            c.ell(cx - 5, cy - 6, cx + 4, cy + 2, (255, 255, 230, 255))
+            for k in range(6):
+                a = r.uniform(0, 6.28); d = r.uniform(22, 28)
+                x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+                c.rect(x - 1.5, y - 1.5, x + 1.5, y + 1.5, (255, 230, 160, 255))
+        else:
+            c.d.ellipse([(cx - 31) * SS, (cy - 31) * SS, (cx + 31) * SS, (cy + 31) * SS], outline=(255, 210, 170, 110), width=int(1 * SS))
+            for k in range(8):
+                a = k * 2 * math.pi / 8 + r.uniform(-0.3, 0.3); d = r.uniform(12, 18); rr = r.uniform(7, 10)
+                x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+                c.ell(x - rr - 1.5, y - rr - 1.5, x + rr + 1.5, y + rr + 1.5, (255, 120, 50, 255))
+                c.ell(x - rr, y - rr, x + rr, y + rr, (86, 70, 104, 255))
+                c.ell(x - rr * 0.6, y - rr * 0.8, x + rr * 0.3, y - rr * 0.1, (120, 104, 140, 255))
+            for k in range(8):
+                a = r.uniform(0, 6.28); d = r.uniform(24, 30)
+                x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+                c.poly([(x - 2, y), (x, y - 2.5), (x + 2.5, y + 1), (x, y + 2)], (200, 190, 220, 255))
+        return c.finish()
+    return f
+
+def d_fighter(enemy, fire):
+    """dogfighter, bow to the LEFT (the drifters fly leftward); fire = laser bolts ahead of the nose"""
+    def f(w, h):
+        c = Canvas(w, h)
+        cy = h * 0.5
+        x0 = 20                                   # nose (room for the bolts ahead of it)
+        if not enemy:
+            body = (240, 242, 250); acc = (226, 46, 62); wing = (60, 110, 220); can = (90, 220, 255); fl = (120, 236, 255)
+        else:
+            body = (176, 64, 116); acc = (255, 110, 160); wing = (124, 40, 92); can = (120, 255, 170); fl = (255, 90, 70)
+        c.poly([(w - 4, cy - 2), (w + 4, cy - 4), (w + 4, cy + 4), (w - 4, cy + 2)], fl + (255,))          # exhaust (clipped)
+        c.poly([(x0 + 14, cy), (w - 10, cy - 10 if not enemy else cy - 11), (w - 4, cy - 8), (w - 8, cy)], wing)    # top wing
+        c.poly([(x0 + 14, cy + 1), (w - 8, cy + 10), (w - 3, cy + 9), (w - 10, cy + 1)], shade(wing, 0.8))
+        c.poly([(x0, cy + 1), (x0 + 12, cy - 3), (w - 5, cy - 3.5), (w - 3, cy + 2.5), (x0 + 12, cy + 4)], body)
+        c.poly([(x0 + 10, cy - 3), (x0 + 16, cy - 7), (x0 + 22, cy - 3.5)], can)
+        c.rect(x0 + 18, cy + 0.5, w - 8, cy + 1.8, acc)
+        if fire:
+            for (yy, xx) in ((cy - 2.5, 4), (cy + 2.5, 0)):
+                c.rect(xx, yy - 0.9, xx + 12, yy + 0.9, (255, 255, 200, 255))
+                c.ell(xx - 1, yy - 1.6, xx + 2.5, yy + 1.6, (255, 255, 255, 255))
+            _star4(c, x0 + 1, cy + 1, 5, (255, 250, 200, 255))
+        return c.finish()
+    return f
+
+def d_moon_broken(w, h):
+    """a shattered moon: a bite blown out of it, a molten crack, fragments drifting off"""
+    import random
+    r = random.Random(77)
+    c = Canvas(w, h)
+    cx, cy, R = w * 0.40, h * 0.52, 33
+    c.ell(cx - R - 6, cy - R - 6, cx + R + 6, cy + R + 6, (200, 180, 255, 60))
+    c.ell(cx - R - 2, cy - R - 2, cx + R + 2, cy + R + 2, INK + (255,))
+    c.ell(cx - R, cy - R, cx + R, cy + R, (196, 188, 222))
+    c.ell(cx - R, cy - R * 0.2, cx + R * 0.6, cy + R, (150, 140, 186))
+    for (x, y, rr) in ((-12, -14, 6), (6, 8, 8), (-16, 12, 5), (10, -18, 4)):
+        c.ell(cx + x - rr, cy + y - rr, cx + x + rr, cy + y + rr, (130, 120, 170))
+    # the bite: an inked jagged notch on the upper right, glowing inside
+    bite = [(cx + R * 0.95, cy - R * 0.70), (cx + R * 0.30, cy - R * 0.45), (cx + R * 0.48, cy - R * 0.05),
+            (cx + R * 0.10, cy + R * 0.20), (cx + R * 0.70, cy + R * 0.42), (cx + R * 1.2, cy + R * 0.2), (cx + R * 1.2, cy - R * 0.9)]
+    c.poly(bite, (0, 0, 0, 0))
+    c.line(bite[:5], INK + (255,), 2.4)
+    c.line([(cx + R * 0.30, cy - R * 0.45), (cx + R * 0.48, cy - R * 0.05), (cx + R * 0.10, cy + R * 0.20), (cx + R * 0.70, cy + R * 0.42)], (255, 140, 60, 255), 3)
+    c.line([(cx + R * 0.10, cy + R * 0.20), (cx - R * 0.3, cy + R * 0.35)], (255, 120, 50, 255), 1.6)
+    # fragments drifting away to the upper right
+    for (x, y, s) in ((0.82, 0.30, 7), (0.92, 0.55, 5), (0.74, 0.12, 4), (0.96, 0.20, 3), (0.86, 0.78, 3)):
+        px, py = w * x, h * y
+        pts = [(px + math.cos(a) * s * r.uniform(0.7, 1.1), py + math.sin(a) * s * r.uniform(0.7, 1.1)) for a in [k * 2 * math.pi / 6 for k in range(6)]]
+        c.poly([(qx + 1.2, qy + 1.2) for qx, qy in pts], INK + (255,))
+        c.poly(pts, (176, 166, 206))
+        c.ell(px - 1.2, py + s * 0.2 - 1, px + 1.2, py + s * 0.2 + 1, (255, 150, 70))
+    return c.finish()
+
+def d_wreck(w, h):
+    """a drifting chunk of broken hull: plating, exposed ribs, fires"""
+    c = Canvas(w, h)
+    hull = (200, 206, 226); dark = (110, 116, 150); rib = (70, 72, 104)
+    body = [(6, h * 0.42), (w * 0.55, h * 0.30), (w * 0.62, h * 0.18), (w * 0.70, h * 0.38), (w * 0.80, h * 0.26),
+            (w * 0.86, h * 0.52), (w * 0.78, h * 0.62), (w * 0.84, h * 0.80), (w * 0.50, h * 0.78), (10, h * 0.68)]
+    c.poly(body, hull)
+    c.poly([(10, h * 0.58), (w * 0.84, h * 0.66), (w * 0.84, h * 0.80), (w * 0.50, h * 0.78), (10, h * 0.68)], dark)
+    c.rect(18, h * 0.47, w * 0.52, h * 0.51, (52, 102, 214))
+    for k in range(5):                                                   # ribs sticking out of the break
+        x = w * (0.66 + k * 0.06)
+        c.line([(x, h * 0.40), (x + 6, h * (0.18 + 0.1 * (k % 2)))], rib, 2.2)
+    for (x, y, s) in ((0.72, 0.45, 9), (0.40, 0.33, 6)):                 # fires
+        px, py = w * x, h * y
+        c.poly([(px - s, py + s * 0.4), (px - s * 0.3, py - s * 1.4), (px + s * 0.1, py - s * 0.4), (px + s * 0.5, py - s * 1.7), (px + s, py + s * 0.4)], (255, 120, 40))
+        c.poly([(px - s * 0.5, py + s * 0.3), (px, py - s * 0.8), (px + s * 0.5, py + s * 0.3)], (255, 230, 120))
+    for k in range(4):
+        x = 20 + k * 14
+        c.rect(x, h * 0.36, x + 4, h * 0.39, (255, 236, 150))
+    return c.finish()
+
+def d_mine(w, h):
+    """space mine: spiked sphere, red light"""
+    c = Canvas(w, h)
+    cx, cy, R = w / 2.0, h * 0.46, w * 0.27
+    for k in range(8):
+        a = k * math.pi / 4
+        c.poly([(cx + math.cos(a) * R * 1.75, cy + math.sin(a) * R * 1.75), (cx + math.cos(a + 0.3) * R * 0.9, cy + math.sin(a + 0.3) * R * 0.9),
+                (cx + math.cos(a - 0.3) * R * 0.9, cy + math.sin(a - 0.3) * R * 0.9)], (120, 110, 140))
+    c.ell(cx - R, cy - R, cx + R, cy + R, (80, 60, 92))
+    c.ell(cx - R * 0.8, cy - R * 0.85, cx + R * 0.2, cy - R * 0.1, (120, 96, 136))
+    c.rect(cx - R, cy - 1.5, cx + R, cy + 1.5, (200, 170, 60))
+    c.ell(cx - 5, cy - 5, cx + 5, cy + 5, (255, 60, 60))
+    c.ell(cx - 2.5, cy - 3.5, cx + 0.5, cy - 0.5, (255, 220, 220))
+    return c.finish()
+
+# ----------------------------------------------------------------------------
 # Item table:  name, w, h, hot_x, hot_y (region-relative), draw function
 # hot_* may be fractions of w/h (floats <= 1.0 with a trailing 'f') -- here we
 # give explicit pixel values through lambdas for clarity.
@@ -1132,6 +1397,24 @@ ITEMS = [
     ("SUNFLOWER",     56,   96,  28,          94,          anime(d_sunflower, 2, 5)),
     ("SAILS",         96,   96,  48,          48,          anime(d_sails, 2, 5)),
 ]
+# Regions added after this point are placed into the free space the packer leaves, so every
+# region above keeps its id AND its place on the sheet (append new items below, never above).
+ITEMS_FIXED = len(ITEMS)
+ITEMS += [
+    # STAR FRONT: backdrop strip (drawn through a scratch window on this sheet, see
+    # Road.draw_background), the staged battle (Road.draw_battle), roadside wreckage.
+    ("BG_FRONT",      1024, 96,  0,           96,          d_bg_front),
+    ("CRUISER",       160,  48,  80,          27,          lambda w, h: toon(d_cruiser(w, h), 2, 5)),
+    ("DREAD",         176,  56,  88,          29,          lambda w, h: toon(d_dread(w, h), 2, 5)),
+    ("BEAM_A",        96,   12,  0,           6,           d_beam((255, 255, 255), (90, 220, 255))),
+    ("BEAM_E",        96,   12,  0,           6,           d_beam((255, 255, 240), (120, 255, 150))),
+    ("EXPL0",         64,   64,  32,          32,          d_expl(0)),
+    ("EXPL1",         64,   64,  32,          32,          d_expl(1)),
+    ("EXPL2",         64,   64,  32,          32,          d_expl(2)),
+    ("EXPL3",         64,   64,  32,          32,          d_expl(3)),
+    ("WRECK",         112,  72,  56,          60,          anime(d_wreck, 2, 5)),
+    ("MINE",          56,   56,  28,          50,          anime(d_mine, 2, 5)),
+]
 
 # Second sheet (assets/V32Racer_bg.png): everything drawn only by the
 # background pass -- backdrops, sun / planet and the drifting sprites.  Region
@@ -1158,6 +1441,15 @@ ITEMS2 = [
     ("BALLOON",        56,   72,  28,          36,          anime(d_balloon, 2, 5)),
     ("BG_COUNTRY",     1024, 96,  0,           96,          d_bg_country),
 ]
+ITEMS2_FIXED = len(ITEMS2)          # (as ITEMS_FIXED: later regions go into the free space)
+ITEMS2 += [
+    # STAR FRONT: the shattered moon (sun slot) and the dogfighters (drifters; FIGHTER_A0/A1
+    # are swapped on a frame counter so the allied fighters fire)
+    ("MOON_BROKEN",   112,  80,  45,          42,          d_moon_broken),
+    ("FIGHTER_A0",    64,   24,  40,          12,          lambda w, h: toon(d_fighter(False, False)(w, h), 1, 5)),
+    ("FIGHTER_A1",    64,   24,  40,          12,          lambda w, h: toon(d_fighter(False, True)(w, h), 1, 5)),
+    ("FIGHTER_E",     64,   24,  40,          12,          lambda w, h: toon(d_fighter(True, False)(w, h), 1, 5)),
+]
 REGION2_BASE = 100
 
 # Props: (REGION name, world width in road units).  Index in this list + 1 is
@@ -1171,6 +1463,7 @@ PROPS = [
     ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
     ("COW_A", 480, 0.0), ("COW_B", 480, 0.0), ("COW_B", 320, 0.0, "CALF"), ("BARN", 900, 0.0),
     ("WINDMILL", 520, 0.0), ("HAYBALE", 340, 0.0), ("FENCE", 640, 0.0), ("SUNFLOWER", 300, 0.0),
+    ("WRECK", 900, 0.0), ("MINE", 340, 0.0),
 ]
 
 def pack(items):
@@ -1210,8 +1503,36 @@ def pack_skyline(items):
         y += items[i][2] + PAD
     return pos, y - PAD
 
-def build_sheet(items, png_name, packer=pack):
-    pos, used_h = packer(items)
+def place_extra(items, pos):
+    """Place items (not yet in pos) into the space the packed regions leave free: lowest, then
+    leftmost corner position (x at 0 or a region's right edge, y at 0 or a region's bottom edge)
+    where the item and its PAD overlap nothing.  Deterministic; the packed regions never move."""
+    rects = []
+    byname = {it[0]: it for it in items}
+    for name, (x, y) in pos.items():
+        rects.append((x, y, x + byname[name][1] + PAD, y + byname[name][2] + PAD))
+    order = sorted([it for it in items if it[0] not in pos], key=lambda it: (-it[2], -it[1], it[0]))
+    for (name, w, h) in [(it[0], it[1], it[2]) for it in order]:
+        xs = sorted(set([0] + [r[2] for r in rects]))
+        ys = sorted(set([0] + [r[3] for r in rects]))
+        best = None
+        for y in ys:
+            if y + h > SHEET_H: break
+            for x in xs:
+                if x + w > SHEET_W: continue
+                if any(x < r[2] and r[0] < x + w + PAD and y < r[3] and r[1] < y + h + PAD for r in rects): continue
+                best = (x, y); break
+            if best: break
+        assert best, "no room on the sheet for %s (%dx%d)" % (name, w, h)
+        pos[name] = best
+        rects.append((best[0], best[1], best[0] + w + PAD, best[1] + h + PAD))
+    return pos, max(r[3] for r in rects) - PAD
+
+def build_sheet(items, png_name, packer=pack, nfixed=None):
+    if nfixed is None: nfixed = len(items)
+    pos, used_h = packer(items[:nfixed])
+    if nfixed < len(items):
+        pos, used_h = place_extra(items, pos)
     assert used_h <= SHEET_H, "sprite sheet overflow (%s: %d)" % (png_name, used_h)
     sheet = Image.new("RGBA", (SHEET_W, SHEET_H), (0, 0, 0, 0))
     for (name, w, h, hx, hy, fn) in items:
@@ -1225,8 +1546,8 @@ def build_sheet(items, png_name, packer=pack):
     return pos, used_h
 
 def main():
-    pos1, used1 = build_sheet(ITEMS, "V32Racer_sprites.png")
-    pos2, used2 = build_sheet(ITEMS2, "V32Racer_bg.png", pack_skyline)
+    pos1, used1 = build_sheet(ITEMS, "V32Racer_sprites.png", pack, ITEMS_FIXED)
+    pos2, used2 = build_sheet(ITEMS2, "V32Racer_bg.png", pack_skyline, ITEMS2_FIXED)
     ids = {it[0]: i for i, it in enumerate(ITEMS)}
     ids2 = {it[0]: REGION2_BASE + i for i, it in enumerate(ITEMS2)}
     allids = dict(ids); allids.update(ids2)

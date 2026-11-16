@@ -20,7 +20,7 @@
 -- A third one for the road: pre-sheared strips (see tools/gen_road.py).
 --#texture TEX_R "assets/v32racer_road.png"
 
--- Music.  MUSIC0 is the title / menu track, MUSIC1..7 are courses 1..7.  The
+-- Music.  MUSIC0 is the title / menu track, MUSIC1..8 are courses 1..8.  The
 -- Makefile builds each from assets/music/trackNN.* (m4a, mp3, ogg, flac or
 -- wav) with ffmpeg; a missing track becomes a second of silence, so the cart
 -- always builds.  Hint ORDER is resource order -- append, never reorder.
@@ -49,6 +49,8 @@
 --#sound MUSIC6 "assets/music/track06.wav"
 -- Course 7 (MOO MEADOWS).
 --#sound MUSIC7 "assets/music/track07.wav"
+-- Course 8 (STAR FRONT).
+--#sound MUSIC8 "assets/music/track08.wav"
 
 -- ============================================================================
 -- MULTIFILE: PREPROCESSOR --#include's

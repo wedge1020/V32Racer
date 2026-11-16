@@ -27,25 +27,25 @@ GM_SEL      = 0           -- course highlighted on the select screen
 -- tools/preview/selcheck.lua can verify that every string fits.
 SEL_FONT_W = 10
 SEL_FONT_H = 16
-SEL_BAR_H  = 24           -- title bar 0..SEL_BAR_H
-SEL_Y0     = 27           -- top of the first course box
-SEL_PITCH  = 40           -- box top to next box top
-SEL_BOX_H  = 39           -- box height (1 px gap between boxes)
+SEL_BAR_H  = 21           -- title bar 0..SEL_BAR_H
+SEL_Y0     = 23           -- top of the first course box (8 boxes: rows 23..318)
+SEL_PITCH  = 37           -- box top to next box top
+SEL_BOX_H  = 36           -- box height (1 px gap between boxes)
 SEL_BORD   = 2            -- highlight border thickness
 SEL_X0     = 24           -- box left edge
 SEL_X1     = 615          -- box right edge (inclusive)
 SEL_ARROW_X = 34          -- ">" marker
 SEL_TXT_X  = 56           -- name / description left edge
-SEL_NAME_DY = 4           -- name line top, from box top
-SEL_DESC_DY = 20          -- description line top, from box top
+SEL_NAME_DY = 2           -- name line top, from box top (just inside the 2 px highlight border)
+SEL_DESC_DY = 18          -- description line top, from box top
 SEL_BEST_X = 470          -- "BEST" label; the time follows at +50 (7 chars)
 SEL_BEST_W = 120          -- "BEST " + "M:SS.cc" = 12 chars
-SEL_DIFF_Y = 309          -- difficulty box top
-SEL_DIFF_H = 25
-SEL_DIFF_TY = 313         -- difficulty text top
+SEL_DIFF_Y = 320          -- difficulty box top
+SEL_DIFF_H = 20
+SEL_DIFF_TY = 322         -- difficulty text top
 SEL_PIP_X  = 440          -- 4 pips, 22 px apart, 17 wide
 SEL_NAME_X = 200          -- difficulty name
-SEL_HELP_Y = 338
+SEL_HELP_Y = 340
 GM_LOADT    = 0           -- frames until the highlighted course's backdrop is loaded
 SEL_PREVIEW = 1           -- 1 = the select backdrop follows the cursor; 0 = never load on the select
                           -- screen (the old course stays behind it; the race start loads the course)
@@ -534,7 +534,7 @@ function Game.draw_select()
             print(SEL_BEST_X + 50, y + SEL_NAME_DY, "-:--.--")
         end
     end
-    -- difficulty (below the seven course rows)
+    -- difficulty (below the course rows)
     rectfill(SEL_X0, SEL_DIFF_Y, SEL_X1, SEL_DIFF_Y + SEL_DIFF_H - 1, rgba(255, 220, 90, 235))
     rectfill(SEL_X0 + SEL_BORD, SEL_DIFF_Y + SEL_BORD, SEL_X1 - SEL_BORD, SEL_DIFF_Y + SEL_DIFF_H - 1 - SEL_BORD, rgba(40, 24, 70, 240))
     print(SEL_ARROW_X, SEL_DIFF_TY, "<")

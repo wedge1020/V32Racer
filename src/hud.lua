@@ -320,26 +320,39 @@ function Hud.init_speedlines()
     end
 end
 
+SL_BE = 0           -- boost ease 0..1 (tunnel-vision streaks grow in/out over ~12 frames)
+
 function Hud.speedlines(sp, boosting)
-    if sp < 0.70 and boosting == 0 then return end
+    if boosting == 1 then
+        SL_BE = SL_BE + 0.075
+        if SL_BE > 1 then SL_BE = 1 end
+    elseif SL_BE > 0 then
+        SL_BE = SL_BE - 0.075
+        if SL_BE < 0 then SL_BE = 0 end
+    end
+    local be = SL_BE
+    if sp < 0.70 and be <= 0 then return end
     local cnt = math.floor((sp - 0.70) / 0.30 * 20 + 0.5)
     if cnt > 20 then cnt = 20 end
+    if cnt < 0 then cnt = 0 end
     local rate = 0.040 + sp * 0.050
     local thick = 0.20
     local lenk = 1.0
+    local push = 0
     local col = TH_SL_COL
-    if boosting == 1 then
-        -- boost: every streak, thicker, longer, brighter, faster; the first
-        -- moments after a pad are a full burst
-        cnt = SL_N
-        rate = 0.170
-        thick = 0.34
-        lenk = 1.7
-        col = TH_SL_COLB
-        if PL_BOOST > BOOST_FRAMES - 28 then
-            lenk = 2.4
-            thick = 0.46
-        end
+    if be > 0 then
+        -- boost: every streak, longer, faster, pushed out toward the screen
+        -- edges so the middle stays clear (tunnel vision); the first moments
+        -- after a pad are a fuller burst.  Thin, so the drawn area stays level.
+        local burst = (PL_BOOST - (BOOST_FRAMES - 40)) / 12
+        if burst < 0 then burst = 0 end
+        if burst > 1 then burst = 1 end
+        cnt = cnt + (SL_N - cnt) * be
+        rate = rate + (0.170 - rate) * be
+        thick = 0.20 + (0.21 + burst * 0.05 - 0.20) * be
+        lenk = 1.0 + (2.0 + burst * 0.7) * be
+        push = 80 * be
+        if be > 0.5 then col = TH_SL_COLB end
     end
     -- The phase is ACCUMULATED.  (It used to be frames * rate: whenever the speed
     -- changed, the whole pattern jumped by frames * dRate, so easing off made the
@@ -350,10 +363,12 @@ function Hud.speedlines(sp, boosting)
     ioports.gpu.region = REGION_SOLID
     ioports.gpu.multiply = col
     ioports.gpu.scaleY = thick
-    for i = 1, cnt do
+    for i = 1, math.floor(cnt + 0.5) do
         local u = (tt + SL_PH[i]) % 1.0
-        local r = 170 + u * u * 280
-        local len = (14 + u * 110) * lenk
+        local len0 = 14 + u * 110
+        local len = len0 * lenk
+        -- the inner end stays put (plus the push), the outer end runs on
+        local r = 170 + u * u * 280 + (len - len0) * 0.5 + push
         local x = HALF_W + SL_COS[i] * r
         local y = 150 + SL_SIN[i] * r
         if x > -60 and x < 700 and y > -60 and y < 420 then

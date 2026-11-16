@@ -316,7 +316,8 @@ function Road.draw_background()
     local BGW = 820
     local w1 = BGW
     if off + w1 > 1024 then w1 = 1024 - off end
-    ioports.gpu.region = REGION_BGWIN
+    ioports.gpu.texture = TH_BGTEX         -- (TEX_B; STAR FRONT's strip lives on TEX_MAIN)
+    ioports.gpu.region = TH_BGWR
     ioports.gpu.scaleX = 1
     ioports.gpu.scaleY = 1
     ioports.gpu.angle = -rs * RD_ROLL
@@ -367,6 +368,9 @@ function Road.draw_background()
         ioports.gpu.texture = TEX_B
     end
 
+    ioports.gpu.texture = TEX_B
+    if TH_BATTLE == 1 then Road.draw_battle(off0, sv) end
+
     if TH_DR_N > 0 then Road.draw_drifters(1) end
 
     ioports.gpu.texture = TEX_MAIN
@@ -375,6 +379,161 @@ function Road.draw_background()
     RD_SIN  = oS
     RD_COS  = oC
     RD_PV   = oP
+end
+
+-- ----------------------------------------------------------------------------
+-- STAR FRONT's staged space battle (TH_BATTLE == 1), drawn over the backdrop
+-- strip and scrolled with it (anchors are strip texels, like the windmills;
+-- y is from the strip's top row, negative = higher in the sky).  Two set-pieces,
+-- each an allied cruiser and an enemy dreadnought trading beam shots on a
+-- BT_CYC-frame loop: beam, explosion frames (REGION_EXPL0 + 0..3) on the target,
+-- a second blast, then the return shot.  A few flak bursts pop on their own
+-- loops, and the allied fighters (drifters) flash their guns.  About 4-9 draws
+-- a frame (none when the set-pieces are outside the 820 px window); nothing
+-- here runs on other courses.
+-- ----------------------------------------------------------------------------
+BT_CYC = 192
+BT_N = 2
+BT_AX = {}; BT_AY = {}; BT_AF = {}     -- cruiser anchor, facing (+1 bow right, -1 mirrored)
+BT_EX = {}; BT_EY = {}; BT_EF = {}     -- dreadnought anchor, facing (+1 bow left as drawn, -1 mirrored)
+BT_PH = {}                             -- loop offset (frames)
+BT_SX = {}; BT_SY = {}; BT_SA = {}; BT_SL = {}    -- allied beam: muzzle, angle, length (texels)
+BT_RX = {}; BT_RY = {}; BT_RA = {}; BT_RL = {}    -- return beam
+BT_HX = {}; BT_HY = {}                 -- hit point on the dreadnought
+BT_GX = {}; BT_GY = {}                 -- hit point on the cruiser
+BT_FN = 4
+BT_FX = {}; BT_FY = {}; BT_FP = {}     -- flak bursts: anchor, loop offset
+BT_OFF = 0
+BT_SV = 0
+BT_U = 0                               -- Road.bt_u: window u of the last anchor tested
+
+function Road.init_battle()
+    BT_AX[0] = 150; BT_AY[0] = 34;  BT_AF[0] = 1
+    BT_EX[0] = 410; BT_EY[0] = 14;  BT_EF[0] = 1;  BT_PH[0] = 0
+    BT_AX[1] = 990; BT_AY[1] = 22;  BT_AF[1] = -1
+    BT_EX[1] = 770; BT_EY[1] = 38;  BT_EF[1] = -1; BT_PH[1] = 96
+    for g = 0, BT_N - 1 do
+        local af = BT_AF[g]
+        local ef = BT_EF[g]
+        BT_SX[g] = BT_AX[g] + af * 30; BT_SY[g] = BT_AY[g] - 14       -- forward turret
+        BT_HX[g] = BT_EX[g] + ef * 6;  BT_HY[g] = BT_EY[g] + 2
+        BT_RX[g] = BT_EX[g] - ef * 62; BT_RY[g] = BT_EY[g] - 2        -- the dreadnought's eye
+        BT_GX[g] = BT_AX[g] + af * 20; BT_GY[g] = BT_AY[g] + 2
+        local dx = BT_HX[g] - BT_SX[g]
+        local dy = BT_HY[g] - BT_SY[g]
+        BT_SA[g] = math.atan2(dy, dx); BT_SL[g] = math.sqrt(dx * dx + dy * dy)
+        dx = BT_GX[g] - BT_RX[g]
+        dy = BT_GY[g] - BT_RY[g]
+        BT_RA[g] = math.atan2(dy, dx); BT_RL[g] = math.sqrt(dx * dx + dy * dy)
+    end
+    BT_FX[0] = 290; BT_FY[0] = 2;   BT_FP[0] = 0
+    BT_FX[1] = 560; BT_FY[1] = 30;  BT_FP[1] = 23
+    BT_FX[2] = 880; BT_FY[2] = -4;  BT_FP[2] = 41
+    BT_FX[3] = 40;  BT_FY[3] = 12;  BT_FP[3] = 57
+end
+
+-- window u of strip texel x (BT_U), 1 if within `m` px of the 820 px window, else 0
+function Road.bt_u(x, m)
+    local d = (x - BT_OFF) % 1024
+    if d > 1024 - m then d = d - 1024 end
+    if d > 820 + m then return 0 end
+    BT_U = d - 410
+    return 1
+end
+
+-- draw the current region at strip texel (x, y)
+function Road.bt_put(y)
+    local v = BT_SV + y - 96
+    ioports.gpu.x = HALF_W + BT_U * RD_COS + v * RD_SIN
+    ioports.gpu.y = RD_PV - BT_U * RD_SIN + v * RD_COS
+    ioports.gpu.draw("rotozoom")
+end
+
+function Road.draw_battle(off0, sv)
+    local fr = system.frames()
+    local rs = ROT_SIGN
+    local wa = -rs * RD_ROLL
+    BT_OFF = off0
+    BT_SV = sv
+    -- the allied fighters' guns flash (drifter type A)
+    if (fr // 4) % 3 == 0 then TH_DR_A = REGION_FIGHTER_A1 else TH_DR_A = REGION_FIGHTER_A0 end
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.multiply = 0xFFFFFFFF
+    for g = 0, BT_N - 1 do
+        local t = (fr + BT_PH[g]) % BT_CYC
+        local bob = 2 * math.sin(fr * 0.03 + g * 2.1)
+        -- ships
+        ioports.gpu.angle = wa
+        ioports.gpu.scaleY = 1
+        if Road.bt_u(BT_EX[g], 100) == 1 then
+            ioports.gpu.region = REGION_DREAD
+            ioports.gpu.scaleX = BT_EF[g]
+            Road.bt_put(BT_EY[g] - bob)
+        end
+        if Road.bt_u(BT_AX[g], 100) == 1 then
+            ioports.gpu.region = REGION_CRUISER
+            ioports.gpu.scaleX = BT_AF[g]
+            Road.bt_put(BT_AY[g] + bob)
+        end
+        -- beams: grow over 4 frames, flicker, 14 frames long
+        if t < 14 then
+            if Road.bt_u(BT_SX[g], 280) == 1 then
+                local k = (t + 1) * 0.25
+                if k > 1 then k = 1 end
+                ioports.gpu.region = REGION_BEAM_A
+                ioports.gpu.scaleX = BT_SL[g] * k / 96
+                if (t // 2) % 2 == 0 then ioports.gpu.scaleY = 1 else ioports.gpu.scaleY = 0.6 end
+                ioports.gpu.angle = rs * (BT_SA[g] - RD_ROLL)
+                Road.bt_put(BT_SY[g] + bob)
+            end
+        elseif t >= 96 and t < 110 then
+            if Road.bt_u(BT_RX[g], 280) == 1 then
+                local k = (t - 95) * 0.25
+                if k > 1 then k = 1 end
+                ioports.gpu.region = REGION_BEAM_E
+                ioports.gpu.scaleX = BT_RL[g] * k / 96
+                if (t // 2) % 2 == 0 then ioports.gpu.scaleY = 1 else ioports.gpu.scaleY = 0.6 end
+                ioports.gpu.angle = rs * (BT_RA[g] - RD_ROLL)
+                Road.bt_put(BT_RY[g] - bob)
+            end
+        end
+        -- explosions: four frames of 5
+        ioports.gpu.angle = wa
+        if t >= 8 and t < 28 then
+            if Road.bt_u(BT_HX[g], 60) == 1 then
+                ioports.gpu.region = REGION_EXPL0 + (t - 8) // 5
+                ioports.gpu.scaleX = 0.9; ioports.gpu.scaleY = 0.9
+                Road.bt_put(BT_HY[g] - bob)
+            end
+        end
+        if t >= 20 and t < 40 then
+            if Road.bt_u(BT_HX[g] + BT_EF[g] * 40, 60) == 1 then
+                ioports.gpu.region = REGION_EXPL0 + (t - 20) // 5
+                ioports.gpu.scaleX = 0.6; ioports.gpu.scaleY = 0.6
+                Road.bt_put(BT_HY[g] + 8 - bob)
+            end
+        end
+        if t >= 104 and t < 124 then
+            if Road.bt_u(BT_GX[g], 60) == 1 then
+                ioports.gpu.region = REGION_EXPL0 + (t - 104) // 5
+                ioports.gpu.scaleX = 0.75; ioports.gpu.scaleY = 0.75
+                Road.bt_put(BT_GY[g] + bob)
+            end
+        end
+    end
+    -- flak: 16-frame bursts on 64-frame loops
+    ioports.gpu.scaleX = 0.45
+    ioports.gpu.scaleY = 0.45
+    for i = 0, BT_FN - 1 do
+        local t = (fr + BT_FP[i]) % 64
+        if t < 16 then
+            if Road.bt_u(BT_FX[i], 30) == 1 then
+                ioports.gpu.region = REGION_EXPL0 + t // 4
+                Road.bt_put(BT_FY[i])
+            end
+        end
+    end
+    ioports.gpu.texture = TEX_B
 end
 
 -- One haze layer: from just above the horizon (or higher, vtop, where a banked or
@@ -1906,22 +2065,6 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     local sa = math.sin(ang)
     local cy = ay + bob
 
-    -- thrusters flicker on the frame counter
-    local fr = REGION_FLAME0 + (system.frames() // 3) % 2
-    local fl = sc * (0.55 + speedfrac * 0.75)
-    if boosting == 1 then fl = fl * 1.6 end
-    ioports.gpu.region = fr
-    ioports.gpu.scaleX = fl
-    ioports.gpu.scaleY = fl
-    ioports.gpu.angle = rs * ang
-    for k = 0, 1 do
-        local ox = (k * 2 - 1) * 22 * sc
-        local oy = -3 * sc
-        ioports.gpu.x = ax + ox * ca - oy * sa
-        ioports.gpu.y = cy + ox * sa + oy * ca
-        ioports.gpu.draw("rotozoom")
-    end
-
     ioports.gpu.region = REGION_CAR_PLAYER
     ioports.gpu.scaleX = sc
     ioports.gpu.scaleY = sc
@@ -1929,6 +2072,24 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     ioports.gpu.x = ax
     ioports.gpu.y = cy
     ioports.gpu.draw("rotozoom")
+
+    -- thrusters, drawn over the hull so the exhaust comes OUT of the two rear
+    -- ports (their centres are 22 px out and 11 px above the craft's pivot) and
+    -- licks down over the lower rear edge; flickers on the frame counter
+    local fr = REGION_FLAME0 + (system.frames() // 3) % 2
+    local fl = sc * (0.55 + speedfrac * 0.75)
+    if boosting == 1 then fl = fl * 1.6 end
+    ioports.gpu.region = fr
+    ioports.gpu.scaleX = fl * 0.8
+    ioports.gpu.scaleY = fl
+    ioports.gpu.angle = rs * ang
+    for k = 0, 1 do
+        local ox = (k * 2 - 1) * 22 * sc
+        local oy = -10 * sc
+        ioports.gpu.x = ax + ox * ca - oy * sa
+        ioports.gpu.y = cy + ox * sa + oy * ca
+        ioports.gpu.draw("rotozoom")
+    end
 
     -- emotes over the craft: "!" while someone fast closes in behind
     -- (blinking), a star on impact
