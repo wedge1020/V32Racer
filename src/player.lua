@@ -32,7 +32,7 @@ PL_CAMROLL = 0
 PL_FLY = 0             -- loudness of a roadside fly-by this frame (Game plays it)
 PL_STAR = 0            -- frames left on the impact-star emote
 PL_ALERT = 0           -- 1 while a faster rival is closing from behind (Rivals sets it)
-PL_RX = 0              -- barrel-roll angle of the road under the craft (camera follows it fully)
+PL_RX = 0              -- barrel-roll angle under the craft (the sky/backdrop turn by it; non-zero = in a roll)
 PL_BANK = 0            -- road bank under the craft (last frame)
 PL_CURVE = 0
 PL_BOOST = 0           -- frames of boost left
@@ -69,7 +69,7 @@ function Player.check_track(z0, z1)
         local pk = TRK_PROP[seg]
         if pk > 0 then
             -- boost pad (flag 1..3 = left / centre / right lane)
-            if pk >= 4096 then
+            if pk >= 4096 and pk < 16384 then
                 local flag = math.floor(pk / 4096)
                 local lane = (flag - 2) * 0.62
                 if math.abs(PL_X - lane) < 0.40 then
@@ -203,6 +203,9 @@ function Player.update(dt, drive)
     if stopf > 1 then stopf = 1 end
     local pull = math.sin(eb) * BANK_PULL * (0.30 + 0.70 * math.min(sp, 1)) * stopf
     -- Leaning rolls the craft against the slope a little.
+    -- In a barrel roll the bank is part of the roll, held for seconds: only a
+    -- little of its pull is felt, or the craft would be dragged to the edge.
+    if PL_RX ~= 0 then pull = pull * 0.4 end
     pull = pull + math.sin(PL_LEAN) * BANK_PULL * 0.45 * math.min(sp, 1)
 
     -- The sideways forces together may never out-muscle the steering, or a
@@ -217,12 +220,16 @@ function Player.update(dt, drive)
     -- Walls along BOTH edges of a steeply banked road (low side: the craft
     -- slides into it; high side: centrifugal force pins it there).
     PL_RAIL = 0
-    if bank > 0.42 or bank < -0.42 then
-        if px > 1.04 then
-            px = 1.04; PL_RAIL = 1
+    -- (all through a barrel roll too, and there just inside the road edge, so
+    -- the craft comes out of the roll on the road)
+    if bank > 0.42 or bank < -0.42 or PL_RX ~= 0 then
+        local rl = 1.04
+        if PL_RX ~= 0 then rl = 0.96 end
+        if px > rl then
+            px = rl; PL_RAIL = 1
             if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
-        elseif px < -1.04 then
-            px = -1.04; PL_RAIL = 1
+        elseif px < -rl then
+            px = -rl; PL_RAIL = 1
             if PL_V > 40 then PL_V = PL_V - 0.5 * dt end
         end
     end

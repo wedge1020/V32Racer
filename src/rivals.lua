@@ -60,6 +60,7 @@ function Rivals.set_difficulty(d)
     if d < 0 then d = 0 end
     if d > 3 then d = 3 end
     DIFFICULTY = d
+    if TRK_N > 0 then Track.mark_leadin() end
     if d == 0 then
         DF_SKILL = 0;     DF_CORNER = 0.042; DF_BEHIND = 1.12; DF_BEHZ = -4000; DF_AHEAD = 0.90; DF_ACCEL = 0.7;  DF_BLOCK = 0
     elseif d == 1 then

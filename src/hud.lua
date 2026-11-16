@@ -93,6 +93,7 @@ end
 -- few draws per craft.
 -- ----------------------------------------------------------------------------
 MM_PTS    = MM_NPTS       -- points per outline (src/minimap_gen.lua); draw calls = MM_PTS + dots
+MM_CORNER = 1     -- 1 = upper right, under the top bar; 0 = lower right, above the BANK gauge
 MM_SERIAL = -1
 MM_X = {}
 MM_Y = {}
@@ -136,13 +137,15 @@ end
 function Hud.minimap(cx, cy)
     if MM_SERIAL ~= TRK_SERIAL then Hud.minimap_build() end
     if MM_SERIAL ~= TRK_SERIAL then return end
-    Hud.panel(cx - 46, cy - 31, cx + 46, cy + 31)
+    -- backing: a dark, nearly opaque panel with a light border, so the pale
+    -- outline reads on every theme
+    rectfill(cx - 46, cy - 31, cx + 46, cy + 31, rgba(150, 140, 200, 255))
+    rectfill(cx - 45, cy - 30, cx + 45, cy + 30, rgba(8, 6, 20, 225))
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
-    -- outline
-    local col = rgba(190, 170, 235, 230)
-    ioports.gpu.multiply = col
-    ioports.gpu.scaleY = 0.18
+    -- outline (light on every theme)
+    ioports.gpu.multiply = rgba(235, 242, 255, 255)
+    ioports.gpu.scaleY = 0.25
     for j = 0, MM_PTS - 1 do
         local j2 = j + 1
         if j2 >= MM_PTS then j2 = 0 end
@@ -163,7 +166,7 @@ function Hud.minimap(cx, cy)
     -- rivals (their own colours), then the player on top
     for i = 0, RIVAL_COUNT - 1 do
         Hud.mm_pos(RIV_Z[i], cx, cy)
-        ioports.gpu.multiply = rgba(20, 14, 36)
+        ioports.gpu.multiply = rgba(255, 255, 255)
         Hud.mm_dot(MM_PX, MM_PY, 0.62)
         ioports.gpu.multiply = rgba(RIV_R[i], RIV_G[i], RIV_B[i])
         Hud.mm_dot(MM_PX, MM_PY, 0.42)
@@ -244,8 +247,12 @@ function Hud.draw_race()
     -- bottom right: attitude gauge
     Hud.attitude(SCREEN_W - 56, SCREEN_H - 30, PL_ROLL, PL_BANK)
     print(SCREEN_W - 86, SCREEN_H - 58, "BANK")
-    -- and above it: the track, with you (yellow/red) and the rivals
-    Hud.minimap(SCREEN_W - 56, SCREEN_H - 96)
+    -- the track, with you (yellow/red) and the rivals
+    if MM_CORNER == 1 then
+        Hud.minimap(SCREEN_W - 56, 66)
+    else
+        Hud.minimap(SCREEN_W - 56, SCREEN_H - 96)
+    end
 
     -- toast
     if HUD_TOAST_T > 0 then

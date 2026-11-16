@@ -40,11 +40,14 @@ RD_PITCH   = 4         -- band height in pixels
 RD_SIN     = 0
 RD_PV      = 322   -- y of the pivot the world rolls about (CAR_Y, or nearer screen centre in a barrel roll)
 RD_RX      = 0     -- barrel-roll angle of the road under the craft (set by Game)
-RD_TWIST   = 1.0   -- scale of the twist the road ahead shows
-RD_TWK     = 3     -- ...and how many times nearer it is pulled (1 = true distance)
+RD_TWIST   = 0     -- (unused since v0.13.1: the road ahead no longer twists;
+RD_TWK     = 3     --  kept only for tools/preview/seam.lua's ideal outline)
 RD_COS     = 1
 RD_ROLL    = 0
 RD_SCROLL  = 0         -- backdrop scroll, pixels (Game advances it with the curve)
+RD_BMUL    = 0xFFFFFFFF  -- tint of the far bands (alpha ramps down at the far end)
+RD_MPH     = 0         -- phase of the EASY lead-in marker blink (frames // 6)
+RD_FADE    = 18        -- segments at the far end drawn with falling alpha
 RD_FOG_A   = 60        -- alpha of each of the four haze layers
 RD_PROP_W = {}
 
@@ -116,7 +119,7 @@ function Road.set_quality(q)
     if q > QUALITY_COUNT - 1 then q = QUALITY_COUNT - 1 end
     RD_QUALITY = q
     if q == 0 then
-        RD_DRAW = 72; RD_PITCH = 4; RD_TAPER = 4.0; RD_TAPK = 0.03; RD_W2 = 110; RD_M2K = 0.25
+        RD_DRAW = 80; RD_PITCH = 4; RD_TAPER = 4.0; RD_TAPK = 0.03; RD_W2 = 110; RD_M2K = 0.25
     elseif q == 1 then
         RD_DRAW = 56; RD_PITCH = 5; RD_TAPER = 5.0; RD_TAPK = 0.04; RD_W2 = 120; RD_M2K = 0.30
     else
@@ -528,7 +531,7 @@ function Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, m2)
     end
     ioports.gpu.texture = TEX_R
     ioports.gpu.region = RD_REG_BAND
-    ioports.gpu.multiply = 0xFFFFFFFF
+    ioports.gpu.multiply = RD_BMUL
     ioports.gpu.minY = y0
     for k = k0, nb - 1 do
         -- thickness (along the band's normal) and shear (along its lateral
@@ -812,6 +815,39 @@ function Road.pad(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, flag, idx)
     ioports.gpu.multiply = 0xFFFFFFFF
 end
 
+-- EASY lead-in marker (TRK_PROP flag 4..6, lane = 1..3): a short bar in the pad's
+-- lane across the middle of the stretch, in the pad colours, blinking in a wave
+-- that runs toward the pad.
+function Road.mark(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, lane, idx)
+    if vN > RD_YLIM then
+        if vN - vF < 0.5 then return end
+        local t = (RD_YLIM - vF) / (vN - vF)
+        if t <= 0 then return end
+        cxN = cxF + (cxN - cxF) * t
+        cyN = cyF + (cyN - cyF) * t
+        wN = wF + (wN - wF) * t
+        aN = aF + (aN - aF) * t
+    end
+    local aa = aF + (aN - aF) * 0.2
+    local ab = aF + (aN - aF) * 0.8
+    RD_E1C = math.cos(aa); RD_E1S = math.sin(aa)
+    RD_E0C = math.cos(ab); RD_E0S = math.sin(ab)
+    local wa = wF + (wN - wF) * 0.2
+    local wb = wF + (wN - wF) * 0.8
+    local la = (lane - 2) * 0.62 * wa
+    local lb = (lane - 2) * 0.62 * wb
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = REGION_SOLID
+    if (math.floor(idx / 3) + RD_MPH) % 2 == 0 then
+        ioports.gpu.multiply = 0xFF28E2FF
+    else
+        ioports.gpu.multiply = 0xFF1482FF
+    end
+    Road.arect(cxF + (cxN - cxF) * 0.2 + la * RD_E1C, cyF + (cyN - cyF) * 0.2 + la * RD_E1S,
+               cxF + (cxN - cxF) * 0.8 + lb * RD_E0C, cyF + (cyN - cyF) * 0.8 + lb * RD_E0S, 0.18 * (wa + wb), 0)
+    ioports.gpu.multiply = 0xFFFFFFFF
+end
+
 -- Gantry, roadside props and rival craft at edge n (segment n for rivals).
 function Road.objects(n, idx, uN, vN, wN, aN, pk, pU, pV, pW, pA)
     local rs = ROT_SIGN
@@ -967,6 +1003,7 @@ function Road.render(pos, px, roll)
     RD_PV   = CAR_Y
     RD_SIN  = sinR
     RD_COS  = cosR
+    RD_MPH  = system.frames() // 6
 
     local base   = math.floor(pos / SEG_LEN)
     local pct    = pos / SEG_LEN - base
@@ -1009,8 +1046,6 @@ function Road.render(pos, px, roll)
     local fog3 = math.floor(DRAW * 0.50)
     local fog4 = math.floor(DRAW * 0.34)
     local fog5 = -1
-    local rxrel = 0
-    local rxprev = 0
 
     -- Rivals, sorted far to near by Rivals.prepare().
     RD_RVI = 0
@@ -1023,6 +1058,8 @@ function Road.render(pos, px, roll)
 
     -- Far edge of the stretch still to be filled (the last edge a band was
     -- drawn up to).  Segments shorter than a band are merged into the next.
+    local nF = DRAW
+    local fade0 = DRAW - RD_FADE
     local uF = 0
     local vF = 0
     local wF = 0
@@ -1049,50 +1086,14 @@ function Road.render(pos, px, roll)
         local vN = HORIZON_Y - s * (TRK_HILL[idx] - camY)
         local wN = s * ROAD_HALF
         local aN = TRK_BANK[idx] - roll
-        if TRK_HASRX then
-            -- The road ahead visibly corkscrews into a barrel roll: each edge is
-            -- rolled by its barrel angle relative to the craft's.  The relative
-            -- angle is kept continuous (unwrapped) from the far end down, so
-            -- neighbouring edges never jump by a whole turn.
-            -- (sampled RD_TWK times further down the road than the edge really is,
-            -- so the twist shows up while the road is still big on screen)
-            local rxs = TRK_RX[(base + RD_TWK * n) % N]
-            if n == DRAW then
-                rxrel = rxs - RD_RX
-                if rxrel > 3.14159265 then rxrel = rxrel - 6.2831853 end
-                if rxrel < -3.14159265 then rxrel = rxrel + 6.2831853 end
-            else
-                local d = rxs - rxprev
-                if d > 3.14159265 then d = d - 6.2831853 end
-                if d < -3.14159265 then d = d + 6.2831853 end
-                rxrel = rxrel + d
-            end
-            rxprev = rxs
-            -- no twist under or just ahead of the craft (it sits ~6 segments out):
-            -- fade it in beyond that, so the car always rides on level road
-            local tw = (n - 8) / 16
-            if tw < 0 then tw = 0 end
-            if tw > 1 then tw = 1 end
-            aN = aN - RD_TWIST * tw * tw * (3 - 2 * tw) * rxrel
-        end
+        -- (barrel rolls: the road ahead is drawn as ordinary road; only the
+        -- world outside it turns, in Road.draw_background, by RD_RX)
         local pk = TRK_PROP[idx]
 
         if n == DRAW then
-            -- far cap: a sliver of asphalt up to the horizon.  It used to be one
-            -- opaque rectangle in the FOG colour, which stood out against the
-            -- road and the scenery on most courses.  Now it is asphalt grey,
-            -- narrowing to the vanishing point (the haze tints it later).
-            -- (a triangle toward the vanishing point, as six steps; a flat road
-            -- narrows in proportion to its height above the near edge)
-            local hh = vN - HORIZON_Y + 2
-            if hh > 0 then
-                local ch = hh / 6
-                local cg = TH_RD2
-                for k = 0, 5 do
-                    Road.rrect(uN, vN + 1 - (k + 0.5) * ch, (wN * 2.2 + 2) * (1 - (k + 0.5) / 6.5) + 1, ch + 1, cg, cg, cg + 6, 255)
-                end
-            end
-            uF = uN; vF = vN; wF = wN; aF = aN
+            -- (no far cap: the farthest RD_FADE segments of road are drawn with a falling
+            -- alpha instead, so the road thins into the haze with no edge and no shape)
+            uF = uN; vF = vN; wF = wN; aF = aN; nF = n
             local svr = vN - RD_PV
             cxF = HALF_W + uN * cosR + svr * sinR
             cyF = RD_PV - uN * sinR + svr * cosR
@@ -1177,7 +1178,14 @@ function Road.render(pos, px, roll)
                     if nb < 1 then nb = 1 end
                     if nb > 32 then nb = 32 end
                     Road.m2_flush()
+                    if nF > fade0 then
+                        -- far end: alpha 0 at the far edge rising to 255 RD_FADE segments in
+                        local fa = (DRAW - (n + nF) * 0.5) / RD_FADE
+                        if fa > 1 then fa = 1 end
+                        RD_BMUL = rgba(255, 255, 255, 255 * fa * fa * (3 - 2 * fa))
+                    end
                     Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, 0)
+                    RD_BMUL = 0xFFFFFFFF
                 end
                 if idx <= 1 then
                     -- the start / finish line is drawn unsheared: thin bands
@@ -1191,13 +1199,17 @@ function Road.render(pos, px, roll)
                     Road.finish(cxF, cyF, wF, aF, cxN, cyN, wN, aN, nb, k0, idx)
                 end
                 if flag > 0 and wN > 5 then
-                    Road.pad(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, flag, idx)
+                    if flag < 4 then
+                        Road.pad(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, flag, idx)
+                    elseif n <= fade0 and wN > 12 then
+                        Road.mark(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, flag - 3, idx)
+                    end
                 end
-                uF = uN; vF = vN; wF = wN; aF = aN; cxF = cxN; cyF = cyN
+                uF = uN; vF = vN; wF = wN; aF = aN; cxF = cxN; cyF = cyN; nF = n
             elseif hseg <= 0 then
                 -- hidden behind a crest: start again from this edge
                 Road.m2_flush()
-                uF = uN; vF = vN; wF = wN; aF = aN
+                uF = uN; vF = vN; wF = wN; aF = aN; nF = n
                 local svr = vN - RD_PV
                 cxF = HALF_W + uN * cosR + svr * sinR
                 cyF = RD_PV - uN * sinR + svr * cosR

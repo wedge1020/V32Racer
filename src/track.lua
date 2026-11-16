@@ -9,7 +9,8 @@
 --   TRK_BANK[i]   roll of the road surface at the start of segment i, radians
 --                 (+ = the RIGHT edge is lower, i.e. the road leans right,
 --                  which is the correct way to bank a right-hand curve)
---   TRK_PROP[i]   pad_lane*4096 + left_id*64 + right_id (pad_lane 0 = none, 1/2/3 = left/centre/right boost pad)
+--   TRK_PROP[i]   pad_lane*4096 + left_id*64 + right_id (pad_lane 0 = none, 1/2/3 = left/centre/right boost pad,
+--                 4/5/6 = EASY lead-in marker for a pad in that lane: see Track.mark_leadin)
 --
 -- The arrays are allocated once (MAX_SEGS entries) and rewritten by
 -- Track.load(), because v32lua has no garbage collector: nothing here
@@ -26,7 +27,7 @@ TRK_CURVE = {}
 TRK_HILL  = {}
 TRK_BANK  = {}
 TRK_S     = 1          -- section length scale (LEN_SCALE) for the course being built
-TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi, camera follows it fully)
+TRK_RX    = {}          -- barrel-roll angle of segment i, radians (0..2pi): only the world outside the road turns by it
 TRK_PROP  = {}
 TRK_N     = 0          -- segments in the loaded course
 TRK_COURSE = 0         -- course number last loaded
@@ -175,9 +176,16 @@ function Track.roll(enter, hold, leave, bank)
     Track.sec(enter, hold, leave, 0, 0, bank)
 end
 
--- A barrel roll: the road turns one full revolution about its own axis over
--- `n` segments (dir = 1 clockwise, -1 anticlockwise), straight and level, then
--- carries on the right way up.  The camera rolls with it.
+-- A barrel roll, felt from inside: over `n` segments (dir = 1 clockwise, -1
+-- anticlockwise) the world turns one whole revolution relative to the road,
+-- while the road ahead stays ordinary road.  The total turn T eases 0 -> 2pi
+-- along the section; part of it is carried by an ordinary bank,
+-- TRK_BANK = BARREL_BANK * sin(T/2) (it steepens on the way in, is steepest
+-- upside down and unwinds on the way out), the rest by TRK_RX = T - bank, the
+-- angle the sky/backdrop are rolled by.  bank + RX == T, so the horizon turns
+-- smoothly and only ever one way, starting as soon as the craft enters.
+-- Straight and level; the road and craft never leave the screen.
+BARREL_BANK = 0.80
 function Track.barrel(n, dir)
     local y0 = TRK_Y
     local m = TRK_N
@@ -186,11 +194,14 @@ function Track.barrel(n, dir)
     TRK_NB = TRK_NB + 1
     for i = 0, n - 1 do
         TRK_CURVE[m] = 0
-        TRK_BANK[m]  = 0
         TRK_HILL[m]  = y0
-        local a = 6.2831853 * Track.ease(i / (n - 1))
-        if dir < 0 then a = 6.2831853 - a end
-        if i == n - 1 then a = 0 end        -- one whole turn == none: the next piece starts level
+        local t = 6.2831853 * Track.ease(i / (n - 1))
+        local b = BARREL_BANK * math.sin(t * 0.5)
+        if dir < 0 then t = -t; b = -b end
+        local a = t - b
+        if a < 0 then a = a + 6.2831853 end
+        if i == n - 1 then a = 0; b = 0 end  -- one whole turn == none: the next piece starts level
+        TRK_BANK[m] = b
         TRK_RX[m] = a
         m = m + 1
     end
@@ -217,6 +228,33 @@ end
 function Track.pad_raw(seg, len, lane)
     for i = seg, seg + len - 1 do
         TRK_PROP[i] = TRK_PROP[i] % 4096 + (lane + 2) * 4096
+    end
+end
+
+-- EASY only: advance markers in the lane of each boost pad.  TRK_PROP flag 4/5/6 =
+-- marker in the left / centre / right lane (flags 1..3 are pads; nothing but the
+-- renderer looks at 4..6, and Player ignores them).  Marked on segments 2..40
+-- before a pad (every 2nd one in the last 12, every 3rd beyond).  Called by
+-- Track.load and whenever the difficulty changes (it clears old marks first).
+function Track.mark_leadin()
+    local N = TRK_N
+    if N <= 0 then return end
+    for i = 0, N - 1 do
+        if TRK_PROP[i] >= 16384 then TRK_PROP[i] = TRK_PROP[i] % 4096 end
+    end
+    if DIFFICULTY ~= 0 then return end
+    for s = 0, N - 1 do
+        local f = math.floor(TRK_PROP[s] / 4096)
+        if f >= 1 and f <= 3 and math.floor(TRK_PROP[(s + N - 1) % N] / 4096) ~= f then
+            -- (96 segments is about 1.1 s at top speed: the first marker is on
+            -- screen before the pad itself comes into view)
+            for d = 2, 96 do
+                if (d <= 12 and d % 2 == 0) or (d > 12 and d <= 40 and d % 3 == 0) or (d > 40 and d % 6 == 0) then
+                    local m = (s + N - d) % N
+                    if TRK_PROP[m] < 4096 then TRK_PROP[m] = TRK_PROP[m] + (f + 3) * 4096 end
+                end
+            end
+        end
     end
 end
 
@@ -412,9 +450,9 @@ function Track.build_course3()
     Track.straight(24)
     Track.roll(30, 30, 30, 0.9)
     Track.roll(30, 30, 30, -0.9)
-    Track.straight(20)
-    Track.barrel(110, 1)
-    Track.straight(20)
+    Track.straight(8)
+    Track.barrel(440, 1)
+    Track.straight(8)
     Track.sec(24, 40, 24, 4.0, 0, 0.60)
     Track.sec(24, 30, 24, -4.8, 1400, -0.90)
     Track.sec(12, 30, 12, 0, -1400, 0)
@@ -433,9 +471,9 @@ function Track.build_course3()
     Track.sec(18, 24, 18, -5.6, 0, -0.90)
     Track.sec(18, 24, 18, 5.6, 0, 0.90)
     Track.sec(18, 24, 18, -5.6, 0, -0.90)
-    Track.straight(30)
-    Track.barrel(120, -1)
-    Track.straight(30)
+    Track.straight(12)
+    Track.barrel(440, -1)
+    Track.straight(12)
     Track.roll(36, 50, 36, 0.95)
     Track.sec(30, 80, 30, -4.4, 0, -0.66)
     Track.roll(30, 40, 30, -0.9)
@@ -524,18 +562,18 @@ function Track.build_course5()
     Track.sec(24, 40, 24, 3.0, 0, 0.36)
     Track.sec(24, 40, 24, -3.4, 1200, -0.40)
     Track.sec(12, 30, 12, 0, -1200, 0)
-    Track.straight(20)
-    Track.barrel(110, 1)
-    Track.straight(20)
+    Track.straight(8)
+    Track.barrel(440, 1)
+    Track.straight(8)
     Track.sec(20, 30, 20, 4.4, 0, 0.52)
     Track.roll(26, 30, 26, -0.70)
     Track.sec(20, 24, 20, -4.6, 1600, -0.56)
     Track.sec(12, 30, 12, 0, -1600, 0)
     Track.sec(18, 20, 18, 5.0, 0, 0.60)
     Track.sec(18, 20, 18, -5.0, 0, -0.60)
-    Track.straight(30)
-    Track.barrel(120, -1)
-    Track.straight(30)
+    Track.straight(12)
+    Track.barrel(440, -1)
+    Track.straight(12)
     Track.sec(24, 50, 24, 3.6, 0, 0.44)
     Track.sec(22, 40, 22, -4.0, 1400, -0.48)
     Track.sec(12, 40, 12, 0, -1400, 0)
@@ -549,9 +587,9 @@ function Track.build_course5()
     Track.sec(26, 50, 26, 3.6, 2000, 0.44)
     Track.sec(12, 50, 12, 0, -2000, 0)
     Track.sec(24, 40, 24, -5.2, 0, -0.62)
-    Track.straight(30)
-    Track.barrel(100, 1)
-    Track.straight(30)
+    Track.straight(12)
+    Track.barrel(440, 1)
+    Track.straight(12)
     Track.sec(26, 60, 26, 4.2, 0, 0.50)
     Track.sec(22, 30, 22, -3.6, 1500, -0.44)
     Track.sec(12, 40, 12, 0, -1500, 0)
@@ -721,6 +759,7 @@ function Track.load(c)
         Track.pad_raw(seg, 8, (k % 3) - 1)
     end
     Track.smooth_bank(5, 2)
+    Track.mark_leadin()
     TRK_SERIAL = TRK_SERIAL + 1
     for i = 0, TRK_N - 1 do
         if TRK_BANK[i] > 0.85 then TRK_BANK[i] = 0.85 end

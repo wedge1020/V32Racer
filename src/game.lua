@@ -23,6 +23,31 @@ local GS_FINISH    = 4
 GM_STATE    = 0
 GM_TIMER    = 0           -- frames spent in the current state
 GM_SEL      = 0           -- course highlighted on the select screen
+-- Course-select geometry (pixels; BIOS font cells are 10 x 16).  Plain globals so
+-- tools/preview/selcheck.lua can verify that every string fits.
+SEL_FONT_W = 10
+SEL_FONT_H = 16
+SEL_BAR_H  = 24           -- title bar 0..SEL_BAR_H
+SEL_Y0     = 27           -- top of the first course box
+SEL_PITCH  = 40           -- box top to next box top
+SEL_BOX_H  = 39           -- box height (1 px gap between boxes)
+SEL_BORD   = 2            -- highlight border thickness
+SEL_X0     = 24           -- box left edge
+SEL_X1     = 615          -- box right edge (inclusive)
+SEL_ARROW_X = 34          -- ">" marker
+SEL_TXT_X  = 56           -- name / description left edge
+SEL_NAME_DY = 4           -- name line top, from box top
+SEL_DESC_DY = 20          -- description line top, from box top
+SEL_BEST_X = 470          -- "BEST" label; the time follows at +50 (7 chars)
+SEL_BEST_W = 120          -- "BEST " + "M:SS.cc" = 12 chars
+SEL_DIFF_Y = 309          -- difficulty box top
+SEL_DIFF_H = 25
+SEL_DIFF_TY = 313         -- difficulty text top
+SEL_PIP_X  = 440          -- 4 pips, 22 px apart, 17 wide
+SEL_NAME_X = 200          -- difficulty name
+SEL_HELP_Y = 338
+GM_LOADT    = 0           -- frames until the highlighted course's backdrop is loaded
+SEL_LOAD_DELAY = 24       -- cursor must rest this long before Track.load runs
 GM_COURSE   = 0           -- course being raced
 GM_LAST     = 0           -- system.frames() at the previous update
 GM_DT       = 1
@@ -110,6 +135,7 @@ end
 function Game.enter_select()
     GM_STATE = GS_SELECT
     GM_TIMER = 0
+    GM_LOADT = 0
     Game.attract_reset(GM_SEL)
 end
 
@@ -130,6 +156,7 @@ function Game.attract_update(dt)
     local bank = Track.bank_at(PL_Z)
     local curve = Track.curve_at(PL_Z)
     PL_BANK = bank
+    PL_RX = Track.rollx_at(PL_Z)       -- barrel rolls turn the world in attract mode too
     PL_X = 0.35 * math.sin(system.frames() / 70) - curve * 0.05
     PL_ROLL = PL_ROLL + (bank + math.sin(system.frames() / 70) * 0.05 - PL_ROLL) * 0.15
     PL_CAMROLL = PL_CAMROLL + (CAM_ROLL_GAIN * PL_ROLL - PL_CAMROLL) * ROLL_SMOOTH
@@ -197,7 +224,11 @@ function Game.update()
         if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
         if GM_SEL ~= old then
             Audio.blip()
-            Game.attract_reset(GM_SEL)
+            GM_LOADT = SEL_LOAD_DELAY       -- the backdrop follows once the cursor rests
+        end
+        if GM_LOADT > 0 then
+            GM_LOADT = GM_LOADT - 1
+            if GM_LOADT == 0 and TRK_COURSE ~= GM_SEL then Game.attract_reset(GM_SEL) end
         end
         if btnp(5) or btnp(4) then
             Audio.confirm()
@@ -442,38 +473,39 @@ end
 
 function Game.draw_select()
     rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(24, 12, 40, 150))
-    Hud.panel(0, 0, SCREEN_W - 1, 28)
-    Hud.center(HALF_W, 9, "SELECT COURSE")
+    Hud.panel(0, 0, SCREEN_W - 1, SEL_BAR_H)
+    Hud.center(HALF_W, 4, "SELECT COURSE")
     for i = 0, COURSE_COUNT - 1 do
-        local y = 36 + i * 38
+        local y = SEL_Y0 + i * SEL_PITCH
         if i == GM_SEL then
-            rectfill(110, y - 6, SCREEN_W - 111, y + 30, rgba(255, 150, 200, 235))
-            rectfill(113, y - 3, SCREEN_W - 114, y + 27, rgba(40, 24, 70, 240))
-            rectfill(113, y + 25, SCREEN_W - 114, y + 27, rgba(130, 220, 255, 255))
-            print(122, y + 6, ">")
+            rectfill(SEL_X0, y, SEL_X1, y + SEL_BOX_H - 1, rgba(255, 150, 200, 235))
+            rectfill(SEL_X0 + SEL_BORD, y + SEL_BORD, SEL_X1 - SEL_BORD, y + SEL_BOX_H - 1 - SEL_BORD, rgba(40, 24, 70, 240))
+            print(SEL_ARROW_X, y + SEL_NAME_DY, ">")
         else
-            rectfill(110, y - 6, SCREEN_W - 111, y + 30, rgba(30, 18, 52, 190))
+            rectfill(SEL_X0, y, SEL_X1, y + SEL_BOX_H - 1, rgba(30, 18, 52, 190))
         end
-        print(150, y, COURSE_NAME[i])
-        print(150, y + 14, COURSE_BLURB[i])
+        print(SEL_TXT_X, y + SEL_NAME_DY, COURSE_NAME[i])
+        print(SEL_TXT_X, y + SEL_DESC_DY, COURSE_BLURB[i])
+        print(SEL_BEST_X, y + SEL_NAME_DY, "BEST")
         if GM_BEST[i] > 0 then
-            print(450, y, "BEST")
-            Hud.time(500, y, GM_BEST[i])
+            Hud.time(SEL_BEST_X + 50, y + SEL_NAME_DY, GM_BEST[i])
+        else
+            print(SEL_BEST_X + 50, y + SEL_NAME_DY, "-:--.--")
         end
     end
     -- difficulty (below the seven course rows)
-    rectfill(110, 298, SCREEN_W - 111, 330, rgba(255, 220, 90, 235))
-    rectfill(113, 301, SCREEN_W - 114, 327, rgba(40, 24, 70, 240))
-    print(130, 308, "<")
-    print(150, 308, "DIFFICULTY")
-    print(300, 308, DIFF_NAME[DIFFICULTY])
-    print(SCREEN_W - 140, 308, ">")
+    rectfill(SEL_X0, SEL_DIFF_Y, SEL_X1, SEL_DIFF_Y + SEL_DIFF_H - 1, rgba(255, 220, 90, 235))
+    rectfill(SEL_X0 + SEL_BORD, SEL_DIFF_Y + SEL_BORD, SEL_X1 - SEL_BORD, SEL_DIFF_Y + SEL_DIFF_H - 1 - SEL_BORD, rgba(40, 24, 70, 240))
+    print(SEL_ARROW_X, SEL_DIFF_TY, "<")
+    print(SEL_TXT_X, SEL_DIFF_TY, "DIFFICULTY")
+    print(SEL_NAME_X, SEL_DIFF_TY, DIFF_NAME[DIFFICULTY])
+    print(SEL_X1 - 40, SEL_DIFF_TY, ">")
     for k = 0, 3 do
         local c = rgba(60, 50, 90)
         if k <= DIFFICULTY then c = rgba(255, 90 + 40 * (3 - k), 90) end
-        rectfill(440 + k * 22, 306, 440 + k * 22 + 16, 322, c)
+        rectfill(SEL_PIP_X + k * 22, SEL_DIFF_TY + 2, SEL_PIP_X + k * 22 + 16, SEL_DIFF_TY + 14, c)
     end
-    Hud.center(HALF_W, SCREEN_H - 24, "UP/DOWN COURSE  LEFT/RIGHT DIFFICULTY  A START")
+    Hud.center(HALF_W, SEL_HELP_Y, "UP/DOWN COURSE  LEFT/RIGHT DIFFICULTY  A START")
 end
 
 function Game.draw_results()
