@@ -23,6 +23,8 @@ local mc = {}
 memcard = {save=function(v,p) mc[p]=v end, load=function(p) return mc[p] end, title=nop}
 system = {frames=function() return frame end, cycles=function() return 150000 end}
 TEX_MAIN = 0
+TEX_B = 1
+TEX_R = 2
 local names = {"MUSIC0","MUSIC1","MUSIC2","MUSIC3","MUSIC4","SND_ENGINE","SND_BOOST","SND_CRASH","SND_BUMP","SND_SCRAPE","SND_BEEP","SND_GO","SND_LAP","SND_FINISH","SND_BLIP","SND_SELECT"}
 for i,n in ipairs(names) do _G[n]=i end
 local chunk = assert(load(src, "rimrunner", "t"))

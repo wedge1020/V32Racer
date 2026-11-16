@@ -17,6 +17,8 @@
 --#texture TEX_MAIN "assets/rimrunner_sprites.png"
 -- A second one for the backdrops, sun / planet and drifting sprites.
 --#texture TEX_B "assets/rimrunner_bg.png"
+-- A third one for the road: pre-sheared strips (see tools/gen_road.py).
+--#texture TEX_R "assets/v32racer_road.png"
 
 -- Music.  MUSIC0 is the title / menu track, MUSIC1..7 are courses 1..7.  The
 -- Makefile builds each from assets/music/trackNN.* (m4a, mp3, ogg, flac or
