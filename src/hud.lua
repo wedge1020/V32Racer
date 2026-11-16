@@ -351,7 +351,7 @@ function Hud.speedlines(sp, boosting)
         rate = rate + (0.170 - rate) * be
         thick = 0.20 + (0.34 + burst * 0.08 - 0.20) * be
         lenk = 1.0 + (3.2 + burst * 1.0) * be
-        push = 80 * be
+        push = 25 * be
         if be > 0.5 then cr = TH_SL_RB; cg = TH_SL_GB; cb = TH_SL_BB; ca = TH_SL_AB end
     end
     -- The phase is ACCUMULATED.  (It used to be frames * rate: whenever the speed
@@ -371,7 +371,11 @@ function Hud.speedlines(sp, boosting)
         local r = 170 + u * u * 280 + (len - len0) * 0.5 + push
         local x = HALF_W + SL_COS[i] * r
         local y = 150 + SL_SIN[i] * r
-        if x > -60 and x < 700 and y > -60 and y < 420 then
+        -- cull on the streak's INNER end: a long streak's centre is far off screen
+        local ri = r - len * 0.5
+        local xi = HALF_W + SL_COS[i] * ri
+        local yi = 150 + SL_SIN[i] * ri
+        if xi > -20 and xi < 660 and yi > -20 and yi < 380 then
             ioports.gpu.x = x
             ioports.gpu.y = y
             ioports.gpu.scaleX = len / 8

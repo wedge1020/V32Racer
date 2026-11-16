@@ -64,7 +64,7 @@ function Rivals.set_difficulty(d)
     if d == 0 then
         DF_SKILL = 0;     DF_CORNER = 0.042; DF_BEHIND = 1.12; DF_BEHZ = -4000; DF_AHEAD = 0.90; DF_ACCEL = 0.7;  DF_BLOCK = 0
     elseif d == 1 then
-        DF_SKILL = 0.025; DF_CORNER = 0.034; DF_BEHIND = 1.16; DF_BEHZ = -3200; DF_AHEAD = 0.93; DF_ACCEL = 0.85; DF_BLOCK = 0
+        DF_SKILL = 0.025; DF_CORNER = 0.034; DF_BEHIND = 1.08; DF_BEHZ = -5000; DF_AHEAD = 0.93; DF_ACCEL = 0.85; DF_BLOCK = 0
     elseif d == 2 then
         DF_SKILL = 0.05;  DF_CORNER = 0.026; DF_BEHIND = 1.20; DF_BEHZ = -2400; DF_AHEAD = 0.96; DF_ACCEL = 1.0;  DF_BLOCK = 1
     else
@@ -104,7 +104,11 @@ function Rivals.reset(course)
         RIV_X[i]    = col * 0.9 - 0.45
         RIV_LANE[i] = RIV_X[i]
         RIV_V[i]    = 0
-        RIV_TOP[i]  = MAX_SPEED * (skill - 0.02 + i * 0.015)
+        local top = skill - 0.02 + i * 0.015
+        -- nobody on EASY/MEDIUM out-runs an unboosted player on a clean straight
+        local cap = 0.95 + 0.04 * DIFFICULTY
+        if DIFFICULTY < 2 and top > cap then top = cap end
+        RIV_TOP[i]  = MAX_SPEED * top
         RIV_BUMP[i] = 0
     end
 end

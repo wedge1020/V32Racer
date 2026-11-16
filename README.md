@@ -301,3 +301,11 @@ difficulties) and the draw-log preview only.
 - STAR FRONT: once the spiral has dropped a full turn, the first turn passes overhead -- a dark
   underside along the top of the screen with glowing edge strips, ribs sliding past and a few lamps
   (`Road.overpass`, about 14 draws, fades in and out over 40 segments).
+
+## v0.19
+
+- Turbo speed lines: long streaks were culled because their centres were off screen; the test now uses
+  the inner end, and the outward push is 25 px (was 80), so the streaks are visibly long.
+- Rivals on EASY and MEDIUM: top speed capped at 0.95x/0.99x of your unboosted top speed (the
+  fastest grid slots were 1.0-1.08x); MEDIUM catch-up is x1.08 (was x1.16) and starts 25 segments
+  behind (was 16).
