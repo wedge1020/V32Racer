@@ -309,3 +309,10 @@ difficulties) and the draw-log preview only.
 - Rivals on EASY and MEDIUM: top speed capped at 0.95x/0.99x of your unboosted top speed (the
   fastest grid slots were 1.0-1.08x); MEDIUM catch-up is x1.08 (was x1.16) and starts 25 segments
   behind (was 16).
+
+## v0.20
+
+- Turbo speed lines: inner ends pulled in 80 px toward the vanishing point and the length boost raised
+  to about 7x cruise (up to 8.5x in the first moments after a pad).
+- STAR FRONT: every other pair of fighters now flies the other way (mirrored), so the battle has
+  traffic in both directions.

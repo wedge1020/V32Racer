@@ -350,8 +350,8 @@ function Hud.speedlines(sp, boosting)
         cnt = cnt + (SL_N - cnt) * be
         rate = rate + (0.170 - rate) * be
         thick = 0.20 + (0.34 + burst * 0.08 - 0.20) * be
-        lenk = 1.0 + (3.2 + burst * 1.0) * be
-        push = 25 * be
+        lenk = 1.0 + (6.0 + burst * 1.5) * be
+        push = -80 * be
         if be > 0.5 then cr = TH_SL_RB; cg = TH_SL_GB; cb = TH_SL_BB; ca = TH_SL_AB end
     end
     -- The phase is ACCUMULATED.  (It used to be frames * rate: whenever the speed

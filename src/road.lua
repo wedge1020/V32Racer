@@ -227,13 +227,16 @@ function Road.draw_drifters(layer)
             ioports.gpu.region = TH_DR_A
             vm = TH_DR_VA
         end
-        local x = DR_X[i] - fr * DR_V[i] * vm - RD_SCROLL * DR_P[i]
+        -- STAR FRONT: every other pair flies the other way, so it reads as a battle
+        local dir = 1
+        if TH_BATTLE == 1 and (i // 2) % 2 == 1 then dir = -1 end
+        local x = DR_X[i] - dir * fr * DR_V[i] * vm - RD_SCROLL * DR_P[i]
         x = x - 1100 * math.floor(x / 1100) - 230
         local sc = DR_S[i] * TH_DR_SC
         local cu = x - HALF_W
         local sv = hy - DR_Y[i] - RD_PV
         if TH_DR_BOB > 0 then sv = sv + TH_DR_BOB * math.sin(fr * 0.045 + i * 1.7) end
-        ioports.gpu.scaleX = sc
+        ioports.gpu.scaleX = sc * dir
         ioports.gpu.scaleY = sc
         ioports.gpu.x = HALF_W + cu * RD_COS + sv * RD_SIN
         ioports.gpu.y = RD_PV - cu * RD_SIN + sv * RD_COS
