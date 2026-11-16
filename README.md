@@ -292,3 +292,12 @@ difficulties) and the draw-log preview only.
 - **Sharp drops** added to courses 0, 1, 2, 3, 5 and 6 (`drop=` on a straight in `tools/gen_courses.py`); plan shapes and lap lengths unchanged.
 - **Final-stretch boost strip** on every course, 60-102 segments before the line (`padf=`). Rivals do not use strips. Not changed, but relevant: rivals more than 16 segments behind the player get x1.16 speed (`DF_BEHIND`), and on courses 3-5 rivals from the third grid slot back have a base speed above the player's unboosted top speed.
 - **Headless numbers** (quality 0, courses 0-7): draws 191 / 200 / 216 / 188 / 192 / 195 / 199 / 210; GPU avg 4.84 / 5.47 / 5.41 / 4.51 / 4.51 / 4.59 / 4.45 / 4.71; Lua ops 31.4k / 33.5k / 36.3k / 30.3k / 31.9k / 31.3k / 32.9k / 34.2k. 40-second drive in traffic, worst GPU frame: RED MESA RUN 8.52, STAR FRONT 5.98 of 9.
+
+## v0.18
+
+- Speed lines: the per-course ink colours never took effect (a packed `rgba()` word kept in a global
+  came out black), so every course drew black lines.  The ink is now stored as components and packed
+  at the draw.  In turbo the streaks are about 4.2x their cruise length (was 3x) and thicker.
+- STAR FRONT: once the spiral has dropped a full turn, the first turn passes overhead -- a dark
+  underside along the top of the screen with glowing edge strips, ribs sliding past and a few lamps
+  (`Road.overpass`, about 14 draws, fades in and out over 40 segments).

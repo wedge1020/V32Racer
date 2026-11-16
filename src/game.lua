@@ -436,6 +436,7 @@ function Game.draw_world()
     if PL_BOOST > 0 then boosting = 1 end
     local sp = PL_V / MAX_SPEED
     if sp > 1 then sp = 1 end
+    if GM_STATE == GS_RACE then Road.overpass(pos) end
     Road.draw_player(PL_ROLL, PL_BANK, cr, PL_BOB, boosting, sp)
     if GM_STATE == GS_RACE then Hud.speedlines(sp, boosting) end
 end

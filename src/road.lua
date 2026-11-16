@@ -2113,3 +2113,65 @@ function Road.draw_player(car_ang, bank, roll, bob, boosting, speedfrac)
     end
     ioports.gpu.region = REGION_SOLID
 end
+
+-- ----------------------------------------------------------------------------
+-- STAR FRONT's spiral: after one full turn down, the road you were on passes
+-- overhead.  A mild hint, a handful of draws along the top of the screen: a
+-- dark underside, glowing edge strips, ribs sliding past and a few lamps.
+-- ----------------------------------------------------------------------------
+function Road.overpass(pos)
+    if TRK_OV0 < 0 then return end
+    local sg = pos / SEG_LEN
+    local k = 1.0
+    if sg < TRK_OV0 or sg > TRK_OV1 then return end
+    if sg < TRK_OV0 + 40 then k = (sg - TRK_OV0) / 40 end
+    if sg > TRK_OV1 - 40 then k = (TRK_OV1 - sg) / 40 end
+    local fr = system.frames()
+    local wa = -ROT_SIGN * RD_ROLL
+    local sx = 320 - RD_ROLL * 160
+    local h = 22 + 26 * k
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = REGION_SOLID
+    ioports.gpu.angle = wa
+    ioports.gpu.scaleX = 130
+    -- soft underside: two nested slabs, darker toward the top edge
+    ioports.gpu.multiply = rgba(6, 3, 16, 120 * k)
+    ioports.gpu.scaleY = h / 8
+    ioports.gpu.x = sx; ioports.gpu.y = h * 0.5 - 6
+    ioports.gpu.draw("rotozoom")
+    ioports.gpu.multiply = rgba(4, 2, 12, 150 * k)
+    ioports.gpu.scaleY = h * 0.5 / 8
+    ioports.gpu.y = h * 0.25 - 6
+    ioports.gpu.draw("rotozoom")
+    -- glowing lower edge and a thin rail above it
+    ioports.gpu.multiply = rgba(255, 120, 200, 190 * k)
+    ioports.gpu.scaleY = 0.5
+    ioports.gpu.y = h - 6
+    ioports.gpu.draw("rotozoom")
+    ioports.gpu.multiply = rgba(120, 200, 255, 130 * k)
+    ioports.gpu.scaleY = 0.25
+    ioports.gpu.y = h - 11
+    ioports.gpu.draw("rotozoom")
+    -- ribs sliding by, and lamps between them
+    local ph = (pos * 0.18) % 120
+    for i = 0, 5 do
+        local x = ph + i * 120 - 40
+        ioports.gpu.multiply = rgba(40, 24, 70, 150 * k)
+        ioports.gpu.scaleX = 3
+        ioports.gpu.scaleY = h * 0.8 / 8
+        ioports.gpu.x = x
+        ioports.gpu.y = h * 0.4 - 6
+        ioports.gpu.angle = 0
+        ioports.gpu.draw("rotozoom")
+        if (fr // 8 + i) % 3 ~= 0 then
+            ioports.gpu.multiply = rgba(255, 210, 120, 200 * k)
+            ioports.gpu.scaleX = 0.7
+            ioports.gpu.scaleY = 0.7
+            ioports.gpu.x = x + 60
+            ioports.gpu.y = h - 14
+            ioports.gpu.draw("rotozoom")
+        end
+    end
+    ioports.gpu.multiply = 0xFFFFFFFF
+    ioports.gpu.angle = 0
+end

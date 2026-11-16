@@ -52,6 +52,7 @@ TH_DR_VA    = 1.0      -- speed multiplier of the two drifting-sprite types
 TH_DR_VB    = 1.0
 TH_DR_BOB   = 0        -- vertical bob, pixels
 TH_DR_MUL   = 0xFFFFFFFF
+TRK_OV0 = -1; TRK_OV1 = -1   -- STAR FRONT: segments over which the spiral's upper turn hangs overhead
 TRK_HASRX   = false    -- the course has at least one barrel roll
 TRK_NB      = 0        -- number of barrel rolls
 TRK_BARREL  = {}       -- first segment of each
@@ -59,8 +60,9 @@ TH_VOID     = 0        -- 1 = no ground at all (the track floats in space)
 -- Anime speed lines (Hud.speedlines): colour at cruising speed and while boosting.
 -- Packed words from rgba() -- NOT hex literals in a variable, which float32 rounds.
 -- Dark ink reads best on the bright courses; the night and space courses use white.
-TH_SL_COL   = 0
-TH_SL_COLB  = 0
+TH_SL_R = 0; TH_SL_G = 0; TH_SL_B = 0   -- ink components (packed with rgba() at the draw)
+TH_SL_AC = 150; TH_SL_AB = 235          -- alpha at cruise / boost
+TH_SL_RB = 0; TH_SL_GB = 0; TH_SL_BB = 0 -- boost ink
 TH_STARS    = 0
 -- Sky gradient (top, mid, horizon), ground (two alternating shades), fog
 TH_SKY0_R = 0; TH_SKY0_G = 0; TH_SKY0_B = 0
@@ -507,6 +509,23 @@ function Track.build_course7()
             TRK_PROP[i] = (p // 4096) * 4096 + q * 64 + p % 64
         end
     end
+    -- the spiral: the longest run of hard right curve.  Once the road has
+    -- dropped a full turn, the first turn passes overhead (Road.overpass).
+    local rb, rl, rs0 = 0, 0, 0
+    for i = 0, TRK_N - 1 do
+        if TRK_CURVE[i] >= 4.5 then
+            if rl == 0 then rs0 = i end
+            rl = rl + 1
+            if rl > rb then rb = rl; TRK_OV0 = rs0 end
+        else
+            rl = 0
+        end
+    end
+    if rb > 0 then
+        TRK_OV1 = TRK_OV0 + rb
+        TRK_OV0 = TRK_OV0 + rb * 2 // 3 - 30
+        TRK_OV1 = TRK_OV1 + 70
+    end
     TH_BACKDROP = REGION_BG_FRONT; TH_BGTEX = TEX_MAIN; TH_BGWR = REGION_BGWIN_M
     TH_BATTLE = 1
     Road.init_battle()
@@ -587,7 +606,8 @@ function Track.load_step()
         TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
         TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
         TRK_HASRX = false; TRK_NB = 0
-        TH_SL_COL = rgba(0, 0, 0, 145); TH_SL_COLB = rgba(0, 0, 0, 225)
+        TRK_OV0 = -1; TRK_OV1 = -1
+        TH_SL_R = 0; TH_SL_G = 0; TH_SL_B = 0; TH_SL_RB = 0; TH_SL_GB = 0; TH_SL_BB = 0
         if c == 0 then
             Track.build_course0()
         elseif c == 1 then
@@ -608,21 +628,21 @@ function Track.load_step()
         -- speed-line ink per theme: pale tints on the dark skies and the deep
         -- teal reef, dark inks on the bright courses
         if c == 0 then
-            TH_SL_COL = rgba(24, 12, 64, 150); TH_SL_COLB = rgba(24, 12, 64, 235)
+            TH_SL_R = 24; TH_SL_G = 12; TH_SL_B = 64; TH_SL_RB = 24; TH_SL_GB = 12; TH_SL_BB = 64; TH_SL_AC = 150; TH_SL_AB = 235
         elseif c == 1 then
-            TH_SL_COL = rgba(40, 8, 36, 150); TH_SL_COLB = rgba(40, 8, 36, 235)
+            TH_SL_R = 40; TH_SL_G = 8; TH_SL_B = 36; TH_SL_RB = 40; TH_SL_GB = 8; TH_SL_BB = 36; TH_SL_AC = 150; TH_SL_AB = 235
         elseif c == 2 then
-            TH_SL_COL = rgba(255, 224, 250, 150); TH_SL_COLB = rgba(255, 224, 250, 240)
+            TH_SL_R = 255; TH_SL_G = 224; TH_SL_B = 250; TH_SL_RB = 255; TH_SL_GB = 224; TH_SL_BB = 250; TH_SL_AC = 150; TH_SL_AB = 240
         elseif c == 3 then
-            TH_SL_COL = rgba(214, 232, 255, 150); TH_SL_COLB = rgba(214, 232, 255, 240)
+            TH_SL_R = 214; TH_SL_G = 232; TH_SL_B = 255; TH_SL_RB = 214; TH_SL_GB = 232; TH_SL_BB = 255; TH_SL_AC = 150; TH_SL_AB = 240
         elseif c == 4 then
-            TH_SL_COL = rgba(226, 255, 255, 150); TH_SL_COLB = rgba(226, 255, 255, 240)
+            TH_SL_R = 226; TH_SL_G = 255; TH_SL_B = 255; TH_SL_RB = 226; TH_SL_GB = 255; TH_SL_BB = 255; TH_SL_AC = 150; TH_SL_AB = 240
         elseif c == 5 then
-            TH_SL_COL = rgba(240, 218, 255, 150); TH_SL_COLB = rgba(240, 218, 255, 240)
+            TH_SL_R = 240; TH_SL_G = 218; TH_SL_B = 255; TH_SL_RB = 240; TH_SL_GB = 218; TH_SL_BB = 255; TH_SL_AC = 150; TH_SL_AB = 240
         elseif c == 7 then
-            TH_SL_COL = rgba(220, 240, 255, 150); TH_SL_COLB = rgba(255, 236, 200, 240)
+            TH_SL_R = 220; TH_SL_G = 240; TH_SL_B = 255; TH_SL_RB = 255; TH_SL_GB = 236; TH_SL_BB = 200; TH_SL_AC = 150; TH_SL_AB = 240
         else
-            TH_SL_COL = rgba(8, 36, 60, 150); TH_SL_COLB = rgba(8, 36, 60, 235)
+            TH_SL_R = 8; TH_SL_G = 36; TH_SL_B = 60; TH_SL_RB = 8; TH_SL_GB = 36; TH_SL_BB = 60; TH_SL_AC = 150; TH_SL_AB = 235
         end
         Track.warn_barrels()
         TRK_LEN = TRK_N * SEG_LEN

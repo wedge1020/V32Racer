@@ -339,7 +339,7 @@ function Hud.speedlines(sp, boosting)
     local thick = 0.20
     local lenk = 1.0
     local push = 0
-    local col = TH_SL_COL
+    local cr, cg, cb, ca = TH_SL_R, TH_SL_G, TH_SL_B, TH_SL_AC
     if be > 0 then
         -- boost: every streak, longer, faster, pushed out toward the screen
         -- edges so the middle stays clear (tunnel vision); the first moments
@@ -349,10 +349,10 @@ function Hud.speedlines(sp, boosting)
         if burst > 1 then burst = 1 end
         cnt = cnt + (SL_N - cnt) * be
         rate = rate + (0.170 - rate) * be
-        thick = 0.20 + (0.21 + burst * 0.05 - 0.20) * be
-        lenk = 1.0 + (2.0 + burst * 0.7) * be
+        thick = 0.20 + (0.34 + burst * 0.08 - 0.20) * be
+        lenk = 1.0 + (3.2 + burst * 1.0) * be
         push = 80 * be
-        if be > 0.5 then col = TH_SL_COLB end
+        if be > 0.5 then cr = TH_SL_RB; cg = TH_SL_GB; cb = TH_SL_BB; ca = TH_SL_AB end
     end
     -- The phase is ACCUMULATED.  (It used to be frames * rate: whenever the speed
     -- changed, the whole pattern jumped by frames * dRate, so easing off made the
@@ -361,7 +361,7 @@ function Hud.speedlines(sp, boosting)
     local tt = SL_T
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
-    ioports.gpu.multiply = col
+    ioports.gpu.multiply = rgba(cr, cg, cb, ca)
     ioports.gpu.scaleY = thick
     for i = 1, math.floor(cnt + 0.5) do
         local u = (tt + SL_PH[i]) % 1.0
