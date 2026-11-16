@@ -63,6 +63,7 @@
 --#include "src/regions_gen.lua"
 --#include "src/minimap_gen.lua"
 --#include "src/track.lua"
+--#include "src/courses_gen.lua"
 --#include "src/road.lua"
 --#include "src/rivals.lua"
 --#include "src/player.lua"

@@ -249,7 +249,7 @@ function Track.mark_leadin()
             -- (96 segments is about 1.1 s at top speed: the first marker is on
             -- screen before the pad itself comes into view)
             for d = 2, 96 do
-                if (d <= 12 and d % 2 == 0) or (d > 12 and d <= 40 and d % 3 == 0) or (d > 40 and d % 6 == 0) then
+                if (d <= 16 and d % 4 == 0) or (d > 16 and d % 8 == 0) then
                     local m = (s + N - d) % N
                     if TRK_PROP[m] < 4096 then TRK_PROP[m] = TRK_PROP[m] + (f + 3) * 4096 end
                 end
@@ -311,33 +311,9 @@ end
 -- The courses.  Rough lap time at top speed is segments / 57 seconds.
 -- ----------------------------------------------------------------------------
 function Track.build_course0()
-    -- SUNSET COAST: gentle, wide, a lot of "learn to lean".
-    Track.straight(30)
-    Track.sec(20, 40, 20, 2.2, 0, 0.26)
-    Track.sec(14, 30, 14, 0, 1500, 0)
-    Track.sec(20, 36, 20, -3.0, 0, -0.36)
-    Track.straight(20)
-    Track.sec(18, 24, 18, 3.4, -1500, 0.40)
-    Track.sec(10, 40, 10, 0, 800, 0)
-    Track.sec(22, 50, 22, -2.6, 0, -0.30)
-    Track.sec(16, 0, 16, 3.0, 0, 0.34)
-    Track.sec(16, 0, 16, -3.0, 0, -0.34)
-    Track.sec(16, 0, 16, 3.0, 0, 0.34)
-    Track.straight(50)
-    Track.sec(20, 40, 20, 4.2, 0, 0.50)
-    Track.sec(14, 60, 14, 0, -800, 0)
-    Track.sec(24, 60, 24, -3.6, 0, -0.44)
-    Track.straight(40)
-    Track.sec(20, 30, 20, 2.8, 1800, 0.32)
-    Track.sec(10, 50, 10, 0, -1800, 0)
-    Track.sec(22, 44, 22, 3.8, 0, 0.46)
-    Track.straight(60)
-    Track.sec(18, 36, 18, -4.4, 0, -0.52)
-    Track.sec(20, 70, 20, 0, 0, 0)
-    Track.sec(20, 40, 20, 3.2, 0, 0.38)
-    Track.straight(40)
-    Track.close()
-    Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(700, 6, 1); Track.pad(1080, 6, 0); Track.pad(1360, 6, -1)
+    -- SUNSET COAST: gentle, wide, a lot of "learn to lean".  Layout, hills and pads:
+    -- src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course0()
     Track.decorate(PROP_SAKURA, PROP_PINE, PROP_PALM, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_HILLS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
@@ -353,36 +329,8 @@ end
 
 function Track.build_course1()
     -- RED MESA RUN: long banks, rolling hills.
-    Track.straight(30)
-    Track.sec(24, 50, 24, 3.0, 1200, 0.36)
-    Track.sec(14, 30, 14, 0, 1400, 0)
-    Track.sec(24, 40, 24, -4.0, -1600, -0.48)
-    Track.sec(12, 40, 12, 0, 1000, 0)
-    Track.sec(18, 20, 18, 4.6, 0, 0.55)
-    Track.sec(18, 20, 18, -4.6, 0, -0.55)
-    Track.sec(18, 20, 18, 4.6, -1200, 0.55)
-    Track.straight(50)
-    Track.sec(28, 70, 28, 3.4, 2200, 0.40)
-    Track.sec(10, 60, 10, 0, -2200, 0)
-    Track.sec(26, 60, 26, -5.0, 0, -0.60)
-    Track.roll(30, 40, 30, 0.45)
-    Track.sec(24, 40, 24, 4.2, 0, 0.50)
-    Track.straight(40)
-    Track.sec(20, 24, 20, -3.8, 1600, -0.46)
-    Track.sec(20, 24, 20, 3.8, -1600, 0.46)
-    Track.sec(20, 24, 20, -3.8, 1600, -0.46)
-    Track.sec(14, 50, 14, 0, -1600, 0)
-    Track.sec(30, 90, 30, 4.0, 0, 0.48)
-    Track.straight(60)
-    Track.sec(22, 40, 22, -5.4, 0, -0.64)
-    Track.sec(18, 50, 18, 0, 800, 0)
-    Track.sec(24, 40, 24, 3.6, -800, 0.42)
-    Track.sec(18, 60, 18, 0, 0, 0)
-    Track.sec(20, 30, 20, -3.0, 0, -0.36)
-    Track.straight(40)
-    Track.close()
-    Track.pad(100, 6, 0); Track.pad(380, 6, 1); Track.pad(720, 6, -1); Track.pad(1100, 6, 0)
-    Track.pad(1500, 6, 1); Track.pad(1820, 6, -1)
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course1()
     Track.decorate(PROP_CACTUS, PROP_ROCK, PROP_MESA, 3, 0.55)
     Track.signs()
     TH_BACKDROP = REGION_BG_MESAS; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
@@ -400,37 +348,8 @@ end
 
 function Track.build_course2()
     -- NEON SPIRE: night city, steep banks, tight esses.
-    Track.straight(24)
-    Track.sec(18, 30, 18, 4.4, 0, 0.62)
-    Track.sec(14, 20, 14, -4.8, 0, -0.68)
-    Track.sec(14, 20, 14, 4.8, 1500, 0.68)
-    Track.sec(14, 40, 14, 0, -1500, 0)
-    Track.sec(24, 50, 24, -5.2, 0, -0.74)
-    Track.roll(24, 30, 24, 0.80)
-    Track.sec(22, 30, 22, 5.0, 2000, 0.70)
-    Track.sec(10, 60, 10, 0, -2000, 0)
-    Track.sec(16, 16, 16, -4.6, 0, -0.64)
-    Track.sec(16, 16, 16, 4.6, 0, 0.64)
-    Track.sec(16, 16, 16, -4.6, 0, -0.64)
-    Track.sec(16, 16, 16, 4.6, 0, 0.64)
-    Track.straight(60)
-    Track.sec(26, 80, 26, -4.2, 1600, -0.60)
-    Track.sec(10, 40, 10, 0, -1600, 0)
-    Track.roll(20, 30, 20, -0.85)
-    Track.sec(20, 40, 20, 5.8, 0, 0.82)
-    Track.sec(24, 60, 24, -3.4, 0, -0.50)
-    Track.straight(50)
-    Track.sec(18, 24, 18, 5.4, 1200, 0.76)
-    Track.sec(18, 24, 18, -5.4, -1200, -0.76)
-    Track.sec(30, 100, 30, 4.4, 0, 0.64)
-    Track.straight(70)
-    Track.sec(22, 30, 22, -6.0, 0, -0.84)
-    Track.sec(18, 60, 18, 0, 0, 0)
-    Track.sec(24, 36, 24, 4.0, 0, 0.58)
-    Track.straight(60)
-    Track.close()
-    Track.pad(90, 6, -1); Track.pad(360, 6, 0); Track.pad(640, 6, 1); Track.pad(980, 6, 0)
-    Track.pad(1300, 6, -1); Track.pad(1700, 6, 1); Track.pad(2000, 6, 0)
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course2()
     Track.decorate(PROP_PYLON, PROP_TOWER, PROP_LAMP, 3, 0.62)
     Track.signs()
     TH_BACKDROP = REGION_BG_CITY; TH_SUN = 0; TH_VOID = 0; TH_STARS = 1
@@ -447,44 +366,8 @@ end
 
 function Track.build_course3()
     -- SKYLOOP: a ribbon in the void.  The road rolls hard, even on straights.
-    Track.straight(24)
-    Track.roll(30, 30, 30, 0.9)
-    Track.roll(30, 30, 30, -0.9)
-    Track.straight(8)
-    Track.barrel(440, 1)
-    Track.straight(8)
-    Track.sec(24, 40, 24, 4.0, 0, 0.60)
-    Track.sec(24, 30, 24, -4.8, 1400, -0.90)
-    Track.sec(12, 30, 12, 0, -1400, 0)
-    Track.sec(20, 40, 20, 5.6, 0, 1.00)
-    Track.roll(26, 30, 26, -1.00)
-    Track.sec(20, 20, 20, -5.0, 0, -0.84)
-    Track.sec(20, 20, 20, 5.0, 1800, 0.84)
-    Track.sec(20, 20, 20, -5.0, -1800, -0.84)
-    Track.straight(50)
-    Track.roll(40, 40, 40, 1.10)
-    Track.sec(24, 60, 24, 4.6, 0, 0.70)
-    Track.roll(30, 20, 30, -0.80)
-    Track.sec(26, 50, 26, -6.0, 2200, -1.00)
-    Track.sec(10, 50, 10, 0, -2200, 0)
-    Track.sec(18, 24, 18, 5.6, 0, 0.90)
-    Track.sec(18, 24, 18, -5.6, 0, -0.90)
-    Track.sec(18, 24, 18, 5.6, 0, 0.90)
-    Track.sec(18, 24, 18, -5.6, 0, -0.90)
-    Track.straight(12)
-    Track.barrel(440, -1)
-    Track.straight(12)
-    Track.roll(36, 50, 36, 0.95)
-    Track.sec(30, 80, 30, -4.4, 0, -0.66)
-    Track.roll(30, 40, 30, -0.9)
-    Track.sec(24, 40, 24, 6.2, 0, 1.00)
-    Track.straight(70)
-    Track.sec(20, 30, 20, -5.2, 1500, -0.86)
-    Track.sec(14, 60, 14, 0, -1500, 0)
-    Track.straight(50)
-    Track.close()
-    Track.pad(100, 6, 0); Track.pad(340, 6, -1); Track.pad(620, 6, 1); Track.pad(940, 6, 0)
-    Track.pad(1280, 6, -1); Track.pad(1640, 6, 1); Track.pad(1960, 6, 0); Track.pad(2200, 6, -1)
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course3()
     Track.decorate(PROP_CRYSTAL, PROP_FLOATROCK, PROP_PYLON, 4, 0.50)
     Track.signs()
     TH_BACKDROP = REGION_BG_SPACE; TH_SUN = 0; TH_VOID = 1; TH_STARS = 1
@@ -500,48 +383,9 @@ function Track.build_course3()
 end
 
 function Track.build_course4()
-    -- REEF RUSH: underwater.  Long swells, wide sweeping bends and one esses pair.
-    Track.straight(30)
-    Track.sec(24, 40, 24, 2.6, 1400, 0.30)
-    Track.sec(16, 30, 16, 0, -1400, 0)
-    Track.sec(24, 40, 24, -3.4, 900, -0.40)
-    Track.sec(12, 30, 12, 0, -900, 0)
-    Track.sec(20, 30, 20, 4.0, 0, 0.46)
-    Track.sec(20, 20, 20, -4.0, 0, -0.46)
-    Track.straight(40)
-    Track.sec(28, 50, 28, -2.8, 1800, -0.34)
-    Track.sec(14, 40, 14, 0, -1800, 0)
-    Track.sec(22, 40, 22, 3.6, 0, 0.44)
-    Track.sec(18, 24, 18, -4.4, 0, -0.52)
-    Track.sec(18, 24, 18, 4.4, 0, 0.52)
-    Track.straight(50)
-    Track.sec(24, 60, 24, -3.0, 1200, -0.36)
-    Track.sec(12, 40, 12, 0, -1200, 0)
-    Track.sec(22, 40, 22, 3.8, 0, 0.48)
-    Track.straight(40)
-    -- second half: a deep dive, a slalom through the coral, a long climb
-    Track.sec(26, 40, 26, -3.2, -1600, -0.38)
-    Track.sec(12, 50, 12, 0, 1600, 0)
-    Track.sec(18, 18, 18, 4.2, 0, 0.50)
-    Track.sec(18, 18, 18, -4.2, 0, -0.50)
-    Track.sec(18, 18, 18, 4.2, 0, 0.50)
-    Track.sec(18, 18, 18, -4.2, 0, -0.50)
-    Track.straight(40)
-    Track.sec(28, 70, 28, 3.0, 2000, 0.36)
-    Track.sec(12, 50, 12, 0, -2000, 0)
-    Track.sec(24, 50, 24, -4.6, 0, -0.54)
-    Track.sec(22, 30, 22, 3.4, 1200, 0.40)
-    Track.sec(14, 40, 14, 0, -1200, 0)
-    Track.straight(30)
-    Track.sec(22, 36, 22, -3.8, 0, -0.46)
-    Track.sec(26, 60, 26, 4.8, 0, 0.58)
-    Track.sec(20, 24, 20, -3.0, 900, -0.36)
-    Track.sec(12, 40, 12, 0, -900, 0)
-    Track.sec(24, 40, 24, 3.6, 0, 0.44)
-    Track.straight(40)
-    Track.close()
-    Track.pad(110, 6, 0); Track.pad(380, 6, 1); Track.pad(660, 6, -1); Track.pad(1000, 6, 0)
-    Track.pad(1320, 6, 1); Track.pad(1660, 6, -1); Track.pad(1980, 6, 0)
+    -- REEF RUSH: underwater.  Long swells, a huge sweeping carousel and a slalom.
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course4()
     Track.decorate(PROP_KELP, PROP_CORAL, PROP_JELLY, 3, 0.60)
     Track.signs()
     TH_BACKDROP = REGION_BG_REEF; TH_SUN = 0; TH_VOID = 0; TH_STARS = 0
@@ -557,48 +401,9 @@ function Track.build_course4()
 end
 
 function Track.build_course5()
-    -- ORBIT RUN: deep space, a planet on the horizon, two barrel rolls.
-    Track.straight(30)
-    Track.sec(24, 40, 24, 3.0, 0, 0.36)
-    Track.sec(24, 40, 24, -3.4, 1200, -0.40)
-    Track.sec(12, 30, 12, 0, -1200, 0)
-    Track.straight(8)
-    Track.barrel(440, 1)
-    Track.straight(8)
-    Track.sec(20, 30, 20, 4.4, 0, 0.52)
-    Track.roll(26, 30, 26, -0.70)
-    Track.sec(20, 24, 20, -4.6, 1600, -0.56)
-    Track.sec(12, 30, 12, 0, -1600, 0)
-    Track.sec(18, 20, 18, 5.0, 0, 0.60)
-    Track.sec(18, 20, 18, -5.0, 0, -0.60)
-    Track.straight(12)
-    Track.barrel(440, -1)
-    Track.straight(12)
-    Track.sec(24, 50, 24, 3.6, 0, 0.44)
-    Track.sec(22, 40, 22, -4.0, 1400, -0.48)
-    Track.sec(12, 40, 12, 0, -1400, 0)
-    Track.straight(30)
-    -- second half: debris-field slalom, a plunge, then a third barrel roll
-    Track.sec(18, 18, 18, -4.8, 0, -0.58)
-    Track.sec(18, 18, 18, 4.8, 0, 0.58)
-    Track.sec(18, 18, 18, -4.8, 0, -0.58)
-    Track.sec(18, 18, 18, 4.8, 0, 0.58)
-    Track.straight(30)
-    Track.sec(26, 50, 26, 3.6, 2000, 0.44)
-    Track.sec(12, 50, 12, 0, -2000, 0)
-    Track.sec(24, 40, 24, -5.2, 0, -0.62)
-    Track.straight(12)
-    Track.barrel(440, 1)
-    Track.straight(12)
-    Track.sec(26, 60, 26, 4.2, 0, 0.50)
-    Track.sec(22, 30, 22, -3.6, 1500, -0.44)
-    Track.sec(12, 40, 12, 0, -1500, 0)
-    Track.sec(20, 24, 20, 5.0, 0, 0.58)
-    Track.sec(24, 40, 24, -4.0, 0, -0.48)
-    Track.straight(40)
-    Track.close()
-    Track.pad(120, 6, 0); Track.pad(420, 6, -1); Track.pad(760, 6, 1); Track.pad(1100, 6, 0)
-    Track.pad(1560, 6, 1); Track.pad(1900, 6, -1)
+    -- ORBIT RUN: deep space, a planet on the horizon, three barrel rolls.
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course5()
     Track.decorate(PROP_ASTEROID, PROP_BEACON, PROP_CRYSTAL, 3, 0.50)
     Track.signs()
     TH_BACKDROP = REGION_BG_NEBULA; TH_SUN = 1; TH_VOID = 1; TH_STARS = 1
@@ -662,41 +467,10 @@ function Track.decorate_meadow()
 end
 
 function Track.build_course6()
-    -- MOO MEADOWS: an easy cruise through the pastures.  Long gentle bends,
-    -- rolling hills to crest, a couple of lazy esses between the cow fields.
-    Track.straight(36)
-    Track.sec(22, 44, 22, 2.0, 1100, 0.20)
-    Track.sec(12, 30, 12, 0, 900, 0)
-    Track.sec(16, 20, 16, 0, -2000, 0)
-    Track.sec(24, 40, 24, -2.6, 0, -0.28)
-    Track.straight(30)
-    Track.sec(18, 24, 18, 3.0, 800, 0.32)
-    Track.sec(18, 24, 18, -3.0, -800, -0.32)
-    Track.sec(14, 50, 14, 0, 0, 0)
-    Track.sec(24, 50, 24, 3.4, 0, 0.36)
-    Track.straight(44)
-    Track.sec(16, 20, 16, 0, 1400, 0)
-    Track.sec(16, 20, 16, 0, -1400, 0)
-    Track.sec(16, 20, 16, 0, 1400, 0)
-    Track.sec(16, 20, 16, 0, -1400, 0)
-    Track.sec(22, 40, 22, -3.2, 0, -0.34)
-    Track.sec(18, 20, 18, 3.6, 0, 0.38)
-    Track.straight(40)
-    Track.sec(26, 70, 26, -2.4, 1600, -0.26)
-    Track.sec(12, 40, 12, 0, -1600, 0)
-    Track.sec(20, 30, 20, 3.8, 0, 0.40)
-    Track.sec(20, 30, 20, -3.8, 0, -0.40)
-    Track.sec(20, 30, 20, 3.8, 0, 0.40)
-    Track.straight(50)
-    Track.sec(24, 60, 24, -3.0, 0, -0.32)
-    Track.sec(14, 40, 14, 0, 1000, 0)
-    Track.sec(14, 40, 14, 0, -1000, 0)
-    Track.sec(22, 50, 22, 3.2, 0, 0.34)
-    Track.sec(20, 30, 20, -2.8, 0, -0.30)
-    Track.straight(44)
-    Track.close()
-    Track.pad(100, 6, 0); Track.pad(360, 6, 1); Track.pad(640, 6, -1); Track.pad(900, 6, 0)
-    Track.pad(1180, 6, 1); Track.pad(1480, 6, -1)
+    -- MOO MEADOWS: an easy cruise through the pastures: gentle bends, rolling
+    -- hills to crest, lazy esses between the cow fields.
+    -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
+    Track.layout_course6()
     Track.decorate_meadow()
     Track.signs()
     TH_BACKDROP = REGION_BG_COUNTRY; TH_WINDMILLS = 1; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
@@ -713,58 +487,166 @@ function Track.build_course6()
 end
 
 -- Build course `c` (0..COURSE_COUNT-1) into the shared arrays.
-function Track.load(c)
+-- Course loading, in phases.  Track.load_begin(c) starts a load; each
+-- Track.load_step() runs one phase (returns 1 while more remain, 0 when the
+-- course is complete).  The select screen runs one step per frame so a load is
+-- never a single multi-frame stall; Track.load(c) is the synchronous wrapper
+-- (and finishes a phased load of the same course already in flight).
+-- While TRK_PH ~= 0 (or after a cancel) the arrays are half-built: only
+-- TRK_LOADED == c means course c is complete and drawable.
+--   phase 1  clear the arrays, TRK_CHUNK entries per step
+--   phase 2  theme defaults + the course builder + barrel warnings + pads (one step)
+--   phase 3  bank smoothing, moving-average pass over TRK_CHUNK segments per step
+--   phase 4  bank smoothing, write-back (clamped on the last pass)
+--   phase 5  lead-in markers, minimap serial, done
+local TRK_CHUNK = 3000
+local TRK_SM_RAD = 5
+local TRK_SM_PASSES = 2
+TRK_LOADED = -1        -- course number whose arrays are complete; -1 = none / half-built
+TRK_PH = 0             -- load phase in flight (0 = idle)
+TRK_PC = 0             -- course being loaded
+TRK_PI = 0             -- next index within the phase
+TRK_PASS = 0           -- smoothing pass (1..TRK_SM_PASSES)
+TRK_SS = 0             -- running window sum of the smoothing pass
+
+function Track.load_begin(c)
+    TRK_PC = c
     TRK_COURSE = c
-    TH_WINDMILLS = 0
-    Track.reset()
-    TRK_COURSE = c
-    TRK_S = LEN_SCALE
-    TH_SUN_REG = REGION_SUN; TH_SUN_U = 150; TH_SUN_V = -64; TH_SUN_S = 1.1
-    TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
-    TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
-    TRK_HASRX = false; TRK_NB = 0
-    TH_SL_COL = rgba(0, 0, 0, 145); TH_SL_COLB = rgba(0, 0, 0, 225)
-    if c == 0 then
-        Track.build_course0()
-    elseif c == 1 then
-        Track.build_course1()
-    elseif c == 2 then
-        Track.build_course2()
-    elseif c == 3 then
-        Track.build_course3()
-    elseif c == 4 then
-        Track.build_course4()
-    elseif c == 5 then
-        Track.build_course5()
-    else
-        Track.build_course6()
+    TRK_LOADED = -1
+    TRK_PH = 1
+    TRK_PI = 0
+end
+
+-- abandon a load in flight (the arrays stay half-built; TRK_LOADED stays -1)
+function Track.load_cancel()
+    TRK_PH = 0
+end
+
+function Track.load_step()
+    local c = TRK_PC
+    if TRK_PH == 1 then
+        local e = TRK_PI + TRK_CHUNK
+        if e > MAX_SEGS then e = MAX_SEGS end
+        for i = TRK_PI, e - 1 do
+            TRK_CURVE[i] = 0
+            TRK_HILL[i]  = 0
+            TRK_BANK[i]  = 0
+            TRK_RX[i]    = 0
+            TRK_PROP[i]  = 0
+        end
+        TRK_PI = e
+        if e >= MAX_SEGS then TRK_PH = 2 end
+        return 1
     end
-    -- night and space: white streaks (dark ones vanish against the sky and road)
-    if c == 2 or c == 3 or c == 5 then
-        TH_SL_COL = rgba(255, 255, 255, 150); TH_SL_COLB = rgba(255, 255, 255, 235)
+    if TRK_PH == 2 then
+        TH_WINDMILLS = 0
+        TRK_N = 0
+        TRK_Y = 0
+        TRK_SEED = 1
+        TRK_COURSE = c
+        TRK_S = LEN_SCALE
+        TH_SUN_REG = REGION_SUN; TH_SUN_U = 150; TH_SUN_V = -64; TH_SUN_S = 1.1
+        TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
+        TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
+        TRK_HASRX = false; TRK_NB = 0
+        TH_SL_COL = rgba(0, 0, 0, 145); TH_SL_COLB = rgba(0, 0, 0, 225)
+        if c == 0 then
+            Track.build_course0()
+        elseif c == 1 then
+            Track.build_course1()
+        elseif c == 2 then
+            Track.build_course2()
+        elseif c == 3 then
+            Track.build_course3()
+        elseif c == 4 then
+            Track.build_course4()
+        elseif c == 5 then
+            Track.build_course5()
+        else
+            Track.build_course6()
+        end
+        -- night and space: white streaks (dark ones vanish against the sky and road)
+        if c == 2 or c == 3 or c == 5 then
+            TH_SL_COL = rgba(255, 255, 255, 150); TH_SL_COLB = rgba(255, 255, 255, 235)
+        end
+        Track.warn_barrels()
+        TRK_LEN = TRK_N * SEG_LEN
+        -- extra boost pads: the longer lap has room for more of them, each on a
+        -- reasonably straight bit of road
+        for k = 0, 3 do
+            local seg = math.floor(TRK_N * (0.10 + k * 0.23))
+            for j = 0, 80 do
+                local m = (seg + j) % TRK_N
+                if TRK_CURVE[m] < 0.4 and TRK_CURVE[m] > -0.4 and TRK_PROP[m] < 4096 then
+                    seg = m
+                    break
+                end
+            end
+            Track.pad_raw(seg, 8, (k % 3) - 1)
+        end
+        TRK_PH = 3
+        TRK_PASS = 1
+        TRK_PI = 0
+        return 1
     end
-    Track.warn_barrels()
-    TRK_LEN = TRK_N * SEG_LEN
-    -- extra boost pads: the longer lap has room for more of them, each on a
-    -- reasonably straight bit of road
-    for k = 0, 3 do
-        local seg = math.floor(TRK_N * (0.10 + k * 0.23))
-        for j = 0, 80 do
-            local m = (seg + j) % TRK_N
-            if TRK_CURVE[m] < 0.4 and TRK_CURVE[m] > -0.4 and TRK_PROP[m] < 4096 then
-                seg = m
-                break
+    if TRK_PH == 3 then
+        -- circular moving average of the bank over 2 * TRK_SM_RAD + 1 segments
+        local N = TRK_N
+        local w = 2 * TRK_SM_RAD + 1
+        if TRK_PI == 0 then
+            TRK_SS = 0
+            for k = -TRK_SM_RAD, TRK_SM_RAD do TRK_SS = TRK_SS + TRK_BANK[(k + N) % N] end
+        end
+        local e = TRK_PI + TRK_CHUNK
+        if e > N then e = N end
+        local s = TRK_SS
+        for i = TRK_PI, e - 1 do
+            TRK_TMP[i] = s / w
+            s = s + TRK_BANK[(i + TRK_SM_RAD + 1) % N] - TRK_BANK[(i - TRK_SM_RAD + N) % N]
+        end
+        TRK_SS = s
+        TRK_PI = e
+        if e >= N then TRK_PH = 4; TRK_PI = 0 end
+        return 1
+    end
+    if TRK_PH == 4 then
+        local N = TRK_N
+        local e = TRK_PI + TRK_CHUNK * 2
+        if e > N then e = N end
+        if TRK_PASS >= TRK_SM_PASSES then
+            for i = TRK_PI, e - 1 do
+                local b = TRK_TMP[i]
+                if b > 0.85 then b = 0.85 end
+                if b < -0.85 then b = -0.85 end
+                TRK_BANK[i] = b
+            end
+        else
+            for i = TRK_PI, e - 1 do TRK_BANK[i] = TRK_TMP[i] end
+        end
+        TRK_PI = e
+        if e >= N then
+            TRK_PI = 0
+            if TRK_PASS >= TRK_SM_PASSES then
+                TRK_PH = 5
+            else
+                TRK_PASS = TRK_PASS + 1
+                TRK_PH = 3
             end
         end
-        Track.pad_raw(seg, 8, (k % 3) - 1)
+        return 1
     end
-    Track.smooth_bank(5, 2)
-    Track.mark_leadin()
-    TRK_SERIAL = TRK_SERIAL + 1
-    for i = 0, TRK_N - 1 do
-        if TRK_BANK[i] > 0.85 then TRK_BANK[i] = 0.85 end
-        if TRK_BANK[i] < -0.85 then TRK_BANK[i] = -0.85 end
+    if TRK_PH == 5 then
+        Track.mark_leadin()
+        TRK_SERIAL = TRK_SERIAL + 1       -- the HUD minimap rebuilds on change
+        TRK_LOADED = c
+        TRK_PH = 0
     end
+    return 0
+end
+
+function Track.load(c)
+    if TRK_PH == 0 or TRK_PC ~= c then Track.load_begin(c) end
+    while Track.load_step() == 1 do end
 end
 
 -- Low-pass the road's bank (a circular moving average, `rad` segments each

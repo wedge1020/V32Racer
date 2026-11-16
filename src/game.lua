@@ -47,7 +47,11 @@ SEL_PIP_X  = 440          -- 4 pips, 22 px apart, 17 wide
 SEL_NAME_X = 200          -- difficulty name
 SEL_HELP_Y = 338
 GM_LOADT    = 0           -- frames until the highlighted course's backdrop is loaded
-SEL_LOAD_DELAY = 24       -- cursor must rest this long before Track.load runs
+SEL_PREVIEW = 1           -- 1 = the select backdrop follows the cursor; 0 = never load on the select
+                          -- screen (the old course stays behind it; the race start loads the course)
+SEL_LOAD_DELAY = 18       -- cursor must rest this long before the phased load starts
+GM_LOADPH   = 0           -- 1 while the select screen is stepping a phased Track.load (one phase per frame)
+GM_SELKEY   = -1          -- GM_SEL / DIFFICULTY of the last select frame drawn
 GM_COURSE   = 0           -- course being raced
 GM_LAST     = 0           -- system.frames() at the previous update
 GM_DT       = 1
@@ -136,12 +140,22 @@ function Game.enter_select()
     GM_STATE = GS_SELECT
     GM_TIMER = 0
     GM_LOADT = 0
-    Game.attract_reset(GM_SEL)
+    GM_LOADPH = 0
+    if SEL_PREVIEW == 1 then
+        Game.attract_reset(GM_SEL)
+    else
+        Game.attract_reset(TRK_LOADED)
+    end
 end
 
 -- Attract mode: the camera drives the loaded course on its own.
 function Game.attract_reset(course)
-    if TRK_COURSE ~= course then Track.load(course) end
+    GM_LOADPH = 0
+    if TRK_LOADED ~= course then Track.load(course) end
+    Game.attract_finish(course)
+end
+
+function Game.attract_finish(course)
     Player.reset(PLAYER_Z + 400, 0)
     PL_V = 120
     RD_SCROLL = 0
@@ -166,7 +180,8 @@ end
 
 function Game.start_race(course)
     GM_COURSE = course
-    if TRK_COURSE ~= course then Track.load(course) end
+    GM_LOADPH = 0
+    if TRK_LOADED ~= course then Track.load(course) end      -- finishes a phased load of this course in flight
     Rivals.reset(course)
     Player.reset(Rivals.player_start_z(), Rivals.player_start_x())
     RD_SCROLL = 0
@@ -208,7 +223,7 @@ function Game.update()
         end
 
     elseif GM_STATE == GS_SELECT then
-        Game.attract_update(dt)
+        if TRK_LOADED >= 0 then Game.attract_update(dt) end      -- (not on half-built arrays)
         local old = GM_SEL
         if btnp(2) then GM_SEL = GM_SEL - 1 end
         if btnp(3) then GM_SEL = GM_SEL + 1 end
@@ -224,11 +239,25 @@ function Game.update()
         if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
         if GM_SEL ~= old then
             Audio.blip()
-            GM_LOADT = SEL_LOAD_DELAY       -- the backdrop follows once the cursor rests
+            if GM_LOADPH == 1 and TRK_PC ~= GM_SEL then
+                Track.load_cancel()         -- arrays stay half-built, TRK_LOADED stays -1
+                GM_LOADPH = 0
+            end
+            -- the backdrop follows once the cursor rests (nothing to do when it is already there)
+            if SEL_PREVIEW == 1 and TRK_LOADED ~= GM_SEL then GM_LOADT = SEL_LOAD_DELAY else GM_LOADT = 0 end
         end
         if GM_LOADT > 0 then
             GM_LOADT = GM_LOADT - 1
-            if GM_LOADT == 0 and TRK_COURSE ~= GM_SEL then Game.attract_reset(GM_SEL) end
+            if GM_LOADT == 0 and TRK_LOADED ~= GM_SEL then
+                Track.load_begin(GM_SEL)
+                GM_LOADPH = 1
+            end
+        elseif GM_LOADPH == 1 then
+            -- one load phase per frame; the last one also resets the camera / rivals
+            if Track.load_step() == 0 then
+                GM_LOADPH = 0
+                Game.attract_finish(GM_SEL)
+            end
         end
         if btnp(5) or btnp(4) then
             Audio.confirm()
@@ -429,6 +458,18 @@ function Game.draw()
         Game.draw_pause()
         return
     end
+    if GM_STATE == GS_SELECT and TRK_LOADED < 0 then
+        -- the track is half-built (a phased load): no world.  Nothing changed on the
+        -- panel -> keep the last frame on screen; otherwise an opaque backdrop + panel.
+        if GM_SELKEY ~= GM_SEL * 8 + DIFFICULTY then
+            GM_SELKEY = GM_SEL * 8 + DIFFICULTY
+            rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(16, 10, 30, 255))
+            ioports.gpu.multiply = 0xFFFFFFFF
+            Game.draw_select()
+        end
+        return
+    end
+    GM_SELKEY = GM_SEL * 8 + DIFFICULTY
     Game.draw_world()
     ioports.gpu.multiply = 0xFFFFFFFF
     if ioports.gpu.pixels < 345600 then GM_HOT = GM_HOT + 1 end

@@ -45,11 +45,19 @@ RD_TWK     = 3     --  kept only for tools/preview/seam.lua's ideal outline)
 RD_COS     = 1
 RD_ROLL    = 0
 RD_SCROLL  = 0         -- backdrop scroll, pixels (Game advances it with the curve)
-RD_BMUL    = 0xFFFFFFFF  -- tint of the far bands (alpha ramps down at the far end)
+RD_FD      = 0         -- 1 = the bands of Road.bands fade out toward the far end (set by Road.render around that one call)
+RD_FS0     = 0         -- ...reciprocal distance (in segments) of the stretch's far edge,
+RD_FS1     = 0         -- ...and of its near edge,
+RD_FA0     = 0         -- ...and (segments to the end of the drawn road) / RD_FADE at distance 0
 RD_MPH     = 0         -- phase of the EASY lead-in marker blink (frames // 6)
 RD_FADE    = 18        -- segments at the far end drawn with falling alpha
 RD_FOG_A   = 60        -- alpha of each of the four haze layers
+RD_FOGB    = 1.0       -- ...less this fraction of it at a layer whose road is banked 90 degrees (a flat slab cannot follow a tilted road)
 RD_PROP_W = {}
+RD_PROP_M = {}         -- radius of a prop sprite's bounding circle, texels (culling when props swing round)
+RD_PC = 1              -- cos / sin / sprite angle of the frame the roadside props stand in:
+RD_PS = 0              --   the road's own (roll), or in a barrel roll the outside world's
+RD_PA = 0              --   (roll + RD_RX): props turn with the sky, see Road.objects
 
 -- ----------------------------------------------------------------------------
 -- Road fill (see Road.render).  The road texture TEX_R (tools/gen_road.py)
@@ -96,7 +104,11 @@ function Road.init()
         s = (s * 75 + 74) % 65537
         RD_STAR_V[i] = (s / 65537) * 330 - 190
     end
-    for i = 1, PROP_COUNT do RD_PROP_W[i] = REGION_W[PROP_REGION[i]] end
+    for i = 1, PROP_COUNT do
+        RD_PROP_W[i] = REGION_W[PROP_REGION[i]]
+        RD_PROP_M[i] = RD_PROP_W[i] * 0.5
+        if REGION_H[PROP_REGION[i]] > RD_PROP_M[i] then RD_PROP_M[i] = REGION_H[PROP_REGION[i]] end
+    end
     for i = 0, 7 do
         RD_QN[i] = 0; RD_QI[i] = 0; RD_QU[i] = 0; RD_QV[i] = 0; RD_QW[i] = 0; RD_QA[i] = 0
         RD_QPK[i] = 0; RD_QPU[i] = 0; RD_QPV[i] = 0; RD_QPW[i] = 0; RD_QPA[i] = 0
@@ -335,15 +347,20 @@ function Road.draw_background()
     RD_PV   = oP
 end
 
--- One haze layer: from just above the horizon down to screen row `vbot`.
-function Road.fog(vbot)
+-- One haze layer: from just above the horizon (or higher, vtop, where a banked or
+-- climbing road reaches above it) down to screen row `vbot`.
+function Road.fog(vtop, vbot, alpha)
     -- (this used to draw with whatever region was selected last, i.e. a stretched
     -- slice of the road texture or a sprite: a striped slab, and ~4x the fill cost)
     ioports.gpu.region = REGION_SOLID
     local top = HORIZON_Y - 24
+    if vtop < top then
+        top = vtop
+        if top < HORIZON_Y - 48 then top = HORIZON_Y - 48 end
+    end
     if vbot > HORIZON_Y + 34 then vbot = HORIZON_Y + 34 end    -- (a haze slab reaching far down a dip costs a lot of fill)
     if vbot > top + 2 then
-        Road.rrect(0, (top + vbot) * 0.5, 760, vbot - top, TH_FOG_R, TH_FOG_G, TH_FOG_B, RD_FOG_A)
+        Road.rrect(0, (top + vbot) * 0.5, 760, vbot - top, TH_FOG_R, TH_FOG_G, TH_FOG_B, alpha)
     end
 end
 
@@ -531,8 +548,9 @@ function Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, m2)
     end
     ioports.gpu.texture = TEX_R
     ioports.gpu.region = RD_REG_BAND
-    ioports.gpu.multiply = RD_BMUL
+    ioports.gpu.multiply = 0xFFFFFFFF
     ioports.gpu.minY = y0
+    local fd = RD_FD
     for k = k0, nb - 1 do
         -- thickness (along the band's normal) and shear (along its lateral
         -- direction).  The band reaches past its near side (the nearer band
@@ -587,6 +605,19 @@ function Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, m2)
             end
         end
         if f > 0.2 and l1 > l0 then
+            if fd == 1 then
+                -- far end: this band's own alpha, from its distance (distance is
+                -- linear in 1/z along the stretch): 0 at the end of the road
+                -- rising to 255 RD_FADE segments in.  (One alpha for a whole
+                -- merged stretch made a flat translucent slab with hard edges.)
+                local fa = RD_FA0 - 1 / ((RD_FS0 + (RD_FS1 - RD_FS0) * (1 - (k + 0.5) / nb)) * RD_FADE)
+                if fa >= 1 then
+                    ioports.gpu.multiply = 0xFFFFFFFF
+                else
+                    if fa < 0 then fa = 0 end
+                    ioports.gpu.multiply = rgba(255, 255, 255, 255 * fa * fa * (3 - 2 * fa))
+                end
+            end
             -- rows: the near tile (448 wide) shears 1/2 texel per row, the far
             -- tile (a quarter-size cross-section, 112 wide) 1 texel per row;
             -- the near one whenever it can shear far enough
@@ -653,6 +684,7 @@ function Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, m2)
             cc = c2
         end
     end
+    ioports.gpu.multiply = 0xFFFFFFFF
     ioports.gpu.texture = TEX_MAIN
     ioports.gpu.region = REGION_SOLID
 end
@@ -886,7 +918,13 @@ function Road.objects(n, idx, uN, vN, wN, aN, pk, pU, pV, pW, pA)
 
     -- -------------------------------------------------------------
     -- Roadside props standing at this edge (skipped when they would be
-    -- far off the side of the screen: they still cost fill there)
+    -- far off the screen: they still cost fill there).  A prop stands at
+    -- a lateral offset from the edge's road-centre point, in the frame of
+    -- the outside world (RD_PC / RD_PS / RD_PA): the road's own frame, and
+    -- in a barrel roll that frame turned by RD_RX about the road-centre
+    -- point, so props swing round the road with the horizon.  Off the roll
+    -- they can only be off to the left (left props) or the right, which is
+    -- all that is tested; in a roll they can be anywhere.
     -- -------------------------------------------------------------
     if pk % 4096 ~= 0 and wN > 1.6 and wN < 300 then
         local pl = math.floor((pk % 4096) / 64)
@@ -894,32 +932,63 @@ function Road.objects(n, idx, uN, vN, wN, aN, pk, pU, pV, pW, pA)
         local sv = vN - RD_PV
         local bx = HALF_W + uN * cosR + sv * sinR
         local by = RD_PV - uN * sinR + sv * cosR
-        ioports.gpu.angle = -rs * roll
         ioports.gpu.multiply = 0xFFFFFFFF
-        if pl > 0 then
-            local off = -(PROP_OFF[pl] + (idx * 13 % 5) * PROP_JS[pl]) * wN
-            local px0 = bx + off * cosR
-            if px0 > -90 - 0.5 * RD_PROP_W[pl] * PROP_K[pl] * wN / ROAD_HALF then
-                local sc = PROP_K[pl] * wN / ROAD_HALF
-                ioports.gpu.region = PROP_REGION[pl]
-                ioports.gpu.scaleX = sc
-                ioports.gpu.scaleY = sc
-                ioports.gpu.x = px0
-                ioports.gpu.y = by - off * sinR
-                ioports.gpu.draw("rotozoom")
+        if RD_RX == 0 then
+            ioports.gpu.angle = -rs * roll
+            if pl > 0 then
+                local off = -(PROP_OFF[pl] + (idx * 13 % 5) * PROP_JS[pl]) * wN
+                local px0 = bx + off * cosR
+                if px0 > -90 - 0.5 * RD_PROP_W[pl] * PROP_K[pl] * wN / ROAD_HALF then
+                    local sc = PROP_K[pl] * wN / ROAD_HALF
+                    ioports.gpu.region = PROP_REGION[pl]
+                    ioports.gpu.scaleX = sc
+                    ioports.gpu.scaleY = sc
+                    ioports.gpu.x = px0
+                    ioports.gpu.y = by - off * sinR
+                    ioports.gpu.draw("rotozoom")
+                end
             end
-        end
-        if pr > 0 then
-            local off = (PROP_OFF[pr] + (idx * 7 % 5) * PROP_JS[pr]) * wN
-            local px0 = bx + off * cosR
-            if px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * PROP_K[pr] * wN / ROAD_HALF then
-                local sc = PROP_K[pr] * wN / ROAD_HALF
-                ioports.gpu.region = PROP_REGION[pr]
-                ioports.gpu.scaleX = sc
-                ioports.gpu.scaleY = sc
-                ioports.gpu.x = px0
-                ioports.gpu.y = by - off * sinR
-                ioports.gpu.draw("rotozoom")
+            if pr > 0 then
+                local off = (PROP_OFF[pr] + (idx * 7 % 5) * PROP_JS[pr]) * wN
+                local px0 = bx + off * cosR
+                if px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * PROP_K[pr] * wN / ROAD_HALF then
+                    local sc = PROP_K[pr] * wN / ROAD_HALF
+                    ioports.gpu.region = PROP_REGION[pr]
+                    ioports.gpu.scaleX = sc
+                    ioports.gpu.scaleY = sc
+                    ioports.gpu.x = px0
+                    ioports.gpu.y = by - off * sinR
+                    ioports.gpu.draw("rotozoom")
+                end
+            end
+        else
+            -- barrel roll: the offset turns with the outside world
+            local pc = RD_PC
+            local ps = RD_PS
+            ioports.gpu.angle = RD_PA
+            for side = -1, 1, 2 do
+                local k = pl
+                if side == 1 then k = pr end
+                if k > 0 then
+                    local off
+                    if side == 1 then
+                        off = (PROP_OFF[k] + (idx * 7 % 5) * PROP_JS[k]) * wN
+                    else
+                        off = -(PROP_OFF[k] + (idx * 13 % 5) * PROP_JS[k]) * wN
+                    end
+                    local px0 = bx + off * pc
+                    local py0 = by - off * ps
+                    local sc = PROP_K[k] * wN / ROAD_HALF
+                    local m = 90 + RD_PROP_M[k] * sc
+                    if px0 > -m and px0 < SCREEN_W + m and py0 > -m and py0 < SCREEN_H + m then
+                        ioports.gpu.region = PROP_REGION[k]
+                        ioports.gpu.scaleX = sc
+                        ioports.gpu.scaleY = sc
+                        ioports.gpu.x = px0
+                        ioports.gpu.y = py0
+                        ioports.gpu.draw("rotozoom")
+                    end
+                end
             end
         end
         ioports.gpu.region = REGION_SOLID
@@ -1004,6 +1073,16 @@ function Road.render(pos, px, roll)
     RD_SIN  = sinR
     RD_COS  = cosR
     RD_MPH  = system.frames() // 6
+    -- roadside props belong to the outside world: in a barrel roll they turn with
+    -- the sky (the same angle, roll + RD_RX, as Road.draw_background)
+    RD_PC = cosR
+    RD_PS = sinR
+    RD_PA = -rs * roll
+    if RD_RX ~= 0 then
+        RD_PA = -rs * (roll + RD_RX)
+        RD_PC = math.cos(roll + RD_RX)
+        RD_PS = math.sin(roll + RD_RX)
+    end
 
     local base   = math.floor(pos / SEG_LEN)
     local pct    = pos / SEG_LEN - base
@@ -1046,6 +1125,7 @@ function Road.render(pos, px, roll)
     local fog3 = math.floor(DRAW * 0.50)
     local fog4 = math.floor(DRAW * 0.34)
     local fog5 = -1
+    local ftop = HORIZON_Y      -- highest screen row of the far end's (tilted) edge
 
     -- Rivals, sorted far to near by Rivals.prepare().
     RD_RVI = 0
@@ -1097,6 +1177,7 @@ function Road.render(pos, px, roll)
             local svr = vN - RD_PV
             cxF = HALF_W + uN * cosR + svr * sinR
             cyF = RD_PV - uN * sinR + svr * cosR
+            ftop = vN - wN * math.abs(math.sin(TRK_BANK[idx]))
         else
             local hseg = vN - vF
             if hseg >= P or (n == 4 and hseg > 0.5) then
@@ -1179,13 +1260,13 @@ function Road.render(pos, px, roll)
                     if nb > 32 then nb = 32 end
                     Road.m2_flush()
                     if nF > fade0 then
-                        -- far end: alpha 0 at the far edge rising to 255 RD_FADE segments in
-                        local fa = (DRAW - (n + nF) * 0.5) / RD_FADE
-                        if fa > 1 then fa = 1 end
-                        RD_BMUL = rgba(255, 255, 255, 255 * fa * fa * (3 - 2 * fa))
+                        RD_FD = 1
+                        RD_FS0 = 1 / (nF - pct)
+                        RD_FS1 = 1 / (n - pct)
+                        RD_FA0 = (DRAW - pct) / RD_FADE
                     end
                     Road.bands(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, nb, par, 0)
-                    RD_BMUL = 0xFFFFFFFF
+                    RD_FD = 0
                 end
                 if idx <= 1 then
                     -- the start / finish line is drawn unsheared: thin bands
@@ -1235,7 +1316,17 @@ function Road.render(pos, px, roll)
             Road.m2_flush()
             -- (interpolated by pct: the bare edge row jumps back a segment every
             -- time the camera crosses a boundary, which made the haze band flicker)
-            Road.fog(vN + (pV - vN) * pct)
+            -- (and pushed down to the lowest corner of the edge: on a banked road the
+            -- edge is tilted, and a slab ending at its middle would cut across the road
+            -- diagonally, tinting half of a stretch and not the other half.  Road nearer
+            -- than this edge is drawn after the slab and covers it.)
+            local tb = math.sin(TRK_BANK[idx])
+            if tb < 0 then tb = -tb end
+            local fa = RD_FOG_A * (1 - RD_FOGB * tb)
+            tb = wN * tb
+            local vt = vN - tb
+            if ftop < vt then vt = ftop end
+            Road.fog(vt - 3, vN + (pV - vN) * pct + tb, fa)
             ioports.gpu.region = REGION_SOLID
         end
 

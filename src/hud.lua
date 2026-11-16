@@ -97,16 +97,25 @@ MM_CORNER = 1     -- 1 = upper right, under the top bar; 0 = lower right, above 
 MM_SERIAL = -1
 MM_X = {}
 MM_Y = {}
+MM_T = {}         -- lap fraction (0..1) of each outline point
+MM_B = {}         -- MM_B[b] = last point at or before lap fraction b / MM_NB
 MM_PX = 0
 MM_PY = 0
 
--- The outlines are baked (tools/gen_minimap.py): the courses are made from
--- curvature only, so integrating it live gave loops that cross themselves.
+-- The outlines are baked by tools/gen_courses.py from the same designed layouts the
+-- courses are built from, so they are the true shape.  Points are spaced by distance
+-- and turning (denser in the bends), each with its lap fraction.
 function Hud.minimap_build()
     local d = MM_DATA[TRK_COURSE]
+    local t = MM_TDATA[TRK_COURSE]
+    local b = MM_BDATA[TRK_COURSE]
     for j = 0, MM_PTS - 1 do
         MM_X[j] = d[j * 2 + 1]
         MM_Y[j] = d[j * 2 + 2]
+        MM_T[j] = t[j + 1]
+    end
+    for j = 0, MM_NB - 1 do
+        MM_B[j] = b[j + 1]
     end
     MM_SERIAL = TRK_SERIAL
 end
@@ -123,13 +132,24 @@ function Hud.mm_dot(x, y, size)
     ioports.gpu.draw("rotozoom")
 end
 
--- position of lap-distance z (continuous across laps) in screen space
+-- position of lap-distance z (continuous across laps) in screen space: find the
+-- outline points either side of its lap fraction (bucket, then a step or two) and
+-- interpolate between them by lap fraction
 function Hud.mm_pos(z, cx, cy)
-    local f = (z / (SEG_LEN * TRK_N)) % 1.0 * MM_PTS
-    local j = math.floor(f)
-    local t = f - j
+    local f = (z / (SEG_LEN * TRK_N)) % 1.0
+    local b = math.floor(f * MM_NB)
+    if b >= MM_NB then b = MM_NB - 1 end
+    if b < 0 then b = 0 end
+    local j = MM_B[b]
+    while j + 1 < MM_PTS and MM_T[j + 1] <= f do j = j + 1 end
     local j2 = j + 1
-    if j2 >= MM_PTS then j2 = 0 end
+    local t1 = 1.0
+    if j2 >= MM_PTS then
+        j2 = 0
+    else
+        t1 = MM_T[j2]
+    end
+    local t = (f - MM_T[j]) / (t1 - MM_T[j])
     MM_PX = cx + MM_X[j] + (MM_X[j2] - MM_X[j]) * t
     MM_PY = cy + MM_Y[j] + (MM_Y[j2] - MM_Y[j]) * t
 end
