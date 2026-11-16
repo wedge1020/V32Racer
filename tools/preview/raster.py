@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 W, H = 640, 360
-TEXFILES = {0: "/tmp/w/rimrunner_sprites.png", 1: "/tmp/w/rimrunner_bg.png", 2: "/tmp/w/v32racer_road.png"}
+TEXFILES = {0: "/tmp/w/V32Racer_sprites.png", 1: "/tmp/w/V32Racer_bg.png", 2: "/tmp/w/v32racer_road.png"}
 
 
 def load_tex(files):

@@ -27,7 +27,7 @@ TEX_B = 1
 TEX_R = 2
 local names = {"MUSIC0","MUSIC1","MUSIC2","MUSIC3","MUSIC4","SND_ENGINE","SND_BOOST","SND_CRASH","SND_BUMP","SND_SCRAPE","SND_BEEP","SND_GO","SND_LAP","SND_FINISH","SND_BLIP","SND_SELECT"}
 for i,n in ipairs(names) do _G[n]=i end
-local chunk = assert(load(src, "rimrunner", "t"))
+local chunk = assert(load(src, "V32Racer", "t"))
 chunk()
 local function bad(v) return v ~= v or v == math.huge or v == -math.huge end
 local function step(n, press, hold)

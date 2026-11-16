@@ -77,7 +77,7 @@ Measure it yourself, headless:
     texlua tools/preview/cost.lua COURSE            # GPU screens, draws, Lua ops
     texlua tools/preview/prof.lua COURSE            # Lua ops by function
     texlua tools/preview/cost.lua COURSE 700 f.txt  # dump frame 700's draws, then
-    python3 tools/preview/render.py f.txt assets/rimrunner_sprites.png f.png
+    python3 tools/preview/render.py f.txt assets/V32Racer_sprites.png f.png
 
 (The renderer is approximate but uses the real sprite sheet.)  In the game,
 Y toggles the CPU % and GPU screens-used readout.
@@ -151,7 +151,7 @@ same base name) to change the slot.  The Makefile converts with ffmpeg to
 ## v0.9 notes
 
 * **Barrel roll reworked**: the road and craft stay where they are; only the sky, stars, sun/planet, backdrop and drifting sprites spin (about a pivot near screen centre, `RD_RX`).  Steering is no longer swapped.  The craft's shadow is drawn twice (tighter second pass).
-* **Second texture** `assets/rimrunner_bg.png` (TEX_B): all backdrops, sun / planet and the drifting sprites; region ids 100+.  `REGION_BGWIN` (60) is used on it.  The main sheet has room again for props and road strips.
+* **Second texture** `assets/V32Racer_bg.png` (TEX_B): all backdrops, sun / planet and the drifting sprites; region ids 100+.  `REGION_BGWIN` (60) is used on it.  The main sheet has room again for props and road strips.
 * **Drifting sprites** (`Road.draw_drifters`): 8 sprites in two layers (back = higher / smaller / slower, front = lower / bigger / faster) that overlap and parallax with turning.  Per theme: `TH_DR_N`, `TH_DR_A/B`, `TH_DR_SC`.  Coast: two cloud types.  Reef: fish schools and manta rays.  Orbit: satellites and comets.
 * **New courses**: 4 REEF RUSH (underwater: coral, kelp, jellyfish, reef + whale backdrop, light shafts) and 5 ORBIT RUN (deep space: ringed planet, nebula backdrop, asteroids, beacons, two barrel rolls).  Music: `assets/music/track05` and `track06` are PLACEHOLDER copies of tracks 02 / 03 -- replace them with your own.
 * Course select has six rows.  Rival skill is capped at the SKYLOOP level.
@@ -201,7 +201,7 @@ difficulties) and the draw-log preview only.
   carry an alias (`PROP_CALF` is COW_B at a smaller world width).  Road strips for set 6 follow set 5
   (the renderer indexes them as `REGION_ROAD_0_0 + set*2 + parity`).
 - The main file is now `V32Racer.lua` (the Makefile already expected that name).  Texture file names
-  (`rimrunner_*.png`) and the codename in a few comments are unchanged.
+  (`V32Racer_*.png`) and the codename in a few comments are unchanged.
 
 ## v0.12
 
@@ -219,7 +219,7 @@ difficulties) and the draw-log preview only.
 
 ## v0.12.2
 
-- **Sprite sheet changed: delete `assets/rimrunner_sprites.png`** (or `make mrproper`) before building. The Makefile only unzips the PNG when it is missing, so a stale sheet from an earlier version shows the old windmill (sails baked in) and a blank `SAILS` region, i.e. windmills that never turn. `assets/rimrunner_sprites.png.zip` is the current sheet.
+- **Sprite sheet changed: delete `assets/V32Racer_sprites.png`** (or `make mrproper`) before building. The Makefile only unzips the PNG when it is missing, so a stale sheet from an earlier version shows the old windmill (sails baked in) and a blank `SAILS` region, i.e. windmills that never turn. `assets/V32Racer_sprites.png.zip` is the current sheet.
 - **Minimap:** outlines are now baked per course (`src/minimap_gen.lua`, made by `tools/gen_minimap.py` from `tools/preview/dumpcurve.lua`): closed, never self-crossing, schematic. Rivals are dots in their own colours; the player is a white-ringed yellow/red dot. (The dots had come out black: a colour passed to a function as an argument loses its bits in v32lua, so every `rgba()` is now assigned to `ioports.gpu.multiply` where it is made.)
 - **Road gaps:** band overlap now goes toward the near side only (the nearer band paints over it) instead of both ways, so it no longer eats the far segment's stripe colours.
 - **Horizon:** the backdrop window is 820 px (was 704) so a hard roll cannot swing its end into view.
@@ -237,7 +237,7 @@ difficulties) and the draw-log preview only.
 ## v0.12.5
 
 - **Windmills now live on the horizon and turn.** The roadside windmills are gone (barns take their place in the farmyard stretches; the random sequence is unchanged, so the layout is otherwise the same). The skyline strip now shows three windmill towers without sails, and `Road.draw_background` draws a spinning `SAILS` sprite on each hub (`BG_WIND_X/Y` in `src/regions_gen.lua`, made by `tools/gen_sprites.py`), each at its own rate, only when `TH_WINDMILLS == 1` (MOO MEADOWS). +3 draws per frame on that course.
-- **The sprite sheet changed again:** run `make clean` (it removes `assets/*.png`) before `make`, so the fresh `assets/rimrunner_bg.png` and `rimrunner_sprites.png` are unzipped.
+- **The sprite sheet changed again:** run `make clean` (it removes `assets/*.png`) before `make`, so the fresh `assets/V32Racer_bg.png` and `V32Racer_sprites.png` are unzipped.
 
 ## v0.12.6
 
@@ -272,3 +272,12 @@ difficulties) and the draw-log preview only.
 - **Course select load is spread over about 11 frames** (`Track.load_begin` / `load_step` / `load_cancel`; `Track.load` is the synchronous wrapper). Worst frame during a load: about 270-335k Lua ops, was 600-740k; the course builder is still one step. `SEL_PREVIEW = 0` in `src/game.lua` loads only when the race starts; `SEL_LOAD_DELAY` is 18.
 - **EASY markers thinned**: every 4th segment in the last 16 before a strip, every 8th out to 96 (was up to 24 marks, now 14).
 - **Headless numbers** (quality 0, courses 0-6): draws 195 / 209 / 221 / 191 / 196 / 198 / 205; GPU avg 4.87 / 5.51 / 5.42 / 4.54 / 4.53 / 4.62 / 4.48; Lua ops 32.4k / 34.4k / 36.8k / 31.8k / 32.5k / 32.5k / 33.8k. 40-second drive in traffic, worst frame: RED MESA RUN 8.55 screens, NEON SPIRE 8.32, ORBIT RUN 6.03 (budget 9; v0.14 RED MESA RUN 8.28, v0.12.6 8.49).
+
+## v0.16
+
+- **Boost strips and EASY markers** are drawn as sheared parallelograms (`Road.pgram`, pad tiles in the road texture) whose ends follow the road's lateral direction. Before, each piece was a square-ended rectangle, and on banked or slanted road the pieces stuck out past each other as spikes (the "triangles pointing the wrong way").
+- **Lane dashes near the camera:** near-road underlay on even stripes now uses dash-free tiles (rows 896-1023 of the road texture, plus a dash-free far tile at x 736-911 of each even block), so only the clean dash rectangle shows. The widening hack and `RD_DCOV` are gone. A dash split across two runs is extended to the joint.
+- **Roadside props on banked road** stand at the banked outer rumble line and continue outward from there (flat road: unchanged). Before, props were placed straight sideways at centre height, so on the low side of a bank they sat on the road. `RD_OCC` (quality 0 only) also keeps a prop from being painted over road nearer than itself.
+- **Props in a barrel roll** are drawn under the road (`Road.props_under`), still turning with the backdrop.
+- **CPU:** draw distance back to 72 segments at quality 0 with the haze kept in place (`RD_FOGD`), far edges under 1.5 px skipped (`RD_SKIP`), lookup tables for band windows, cheaper prop and rectangle paths. Lua ops per frame, courses 0-6: 31.4k / 33.4k / 36.1k / 30.4k / 31.7k / 31.3k / 32.8k (v0.15: 32.4k / 34.4k / 36.8k / 31.8k / 32.5k / 32.5k / 33.8k; v0.12.6 was about 25k). Draws 191 / 205 / 216 / 188 / 192 / 195 / 202. 40-second drive in traffic, worst GPU frame: RED MESA RUN 8.52, NEON SPIRE 7.47, ORBIT RUN 6.02 of 9.
+- **`tools/rename_rimrunner.sh`** renames the last files and references from the old project name (`-n` for a dry run). This build has it applied: `assets/V32Racer_sprites.png.zip`, `assets/V32Racer_bg.png.zip`.

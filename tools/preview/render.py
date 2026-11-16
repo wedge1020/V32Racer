@@ -5,7 +5,7 @@ import sys, math
 from PIL import Image
 log, sheet, out = sys.argv[1:4]
 tex = Image.open(sheet).convert("RGBA")
-_sheet2 = sheet.replace("rimrunner_sprites", "rimrunner_bg")
+_sheet2 = sheet.replace("V32Racer_sprites", "V32Racer_bg")
 tex2 = Image.open(_sheet2).convert("RGBA")
 W, H = 640, 360
 img = Image.new("RGBA", (W, H), (0, 0, 0, 255))

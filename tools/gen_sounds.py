@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesise RIMRUNNER's sound effects (44.1 kHz, 16-bit, stereo WAV).
+"""Synthesise V32RACER's sound effects (44.1 kHz, 16-bit, stereo WAV).
 
 Writes assets/sfx_*.wav and a .wav.zip next to each (the Makefile unzips
 the .zip when the .wav is missing).  Needs numpy only.

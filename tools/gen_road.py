@@ -8,6 +8,16 @@ stripe parity p = 0..1, block b = s*2+p occupies rows Y0 = b*64 .. Y0+63:
   NEAR  448-texel cross-section, row r at x = r//2 .. r//2+447
   FAR   112-texel cross-section, row r at x = 496+r .. 496+r+111
   SWATCH 8x8 solid squares on rows Y0..Y0+7: rumble x688, asphalt x704, lane x720
+  FAR0  (parity-0 blocks only) the FAR tile WITHOUT lane dashes,
+        row r at x = 736+r .. 736+r+111 (underlay of near-road runs, see below)
+Near-road runs (Road.m2_flush) draw coarse bands UNDER clean dash rectangles, so on
+parity 0 they need asphalt with no baked dashes:
+  NEAR0 rows 896..1023: roadset s at X0 = (s%2)*512, Y0 = 896 + (s//2)*32, 32 rows,
+        448-texel cross-section without dashes, row r at x = X0+r .. X0+r+447
+Boost pads / EASY markers (Road.pgram): white parallelograms, transparent around,
+in block 1 (rows 64..127), columns 736..1023:
+  PADF  128 texels wide, row r at x = 736 + r//2 .. 736 + r//2 + 127 (64 rows)
+  PADC   32 texels wide, row r at x = 896 + r    .. 896 + r + 31     (64 rows)
 """
 import os, zipfile
 from PIL import Image
@@ -53,9 +63,20 @@ def main():
             for r in range(64):
                 for i, c in enumerate(near): px[r // 2 + i, y0 + r] = c
                 for i, c in enumerate(far): px[496 + r + i, y0 + r] = c
+            if p == 0:
+                near0 = section(448, 24, [], rum, asp, lane)
+                far0 = section(112, 6, [], rum, asp, lane)
+                X0, Y1 = (s % 2) * 512, 896 + (s // 2) * 32
+                for r in range(64):
+                    for i, c in enumerate(far0): px[736 + r + i, y0 + r] = c
+                for r in range(32):
+                    for i, c in enumerate(near0): px[X0 + r + i, Y1 + r] = c
             for (sx, col) in ((688, rum), (704, asp), (720, lane)):
                 for yy in range(8):
                     for xx in range(8): px[sx + xx, y0 + yy] = col + (255,)
+    for r in range(64):
+        for i in range(128): px[736 + r // 2 + i, 64 + r] = (255, 255, 255, 255)
+        for i in range(32): px[896 + r + i, 64 + r] = (255, 255, 255, 255)
     png = os.path.join(ROOT, "assets", "v32racer_road.png")
     sheet.save(png)
     with zipfile.ZipFile(png + ".zip", "w", zipfile.ZIP_DEFLATED) as z:

@@ -1,4 +1,4 @@
--- V32Racer (project: rimrunner) -- a 2.5D banking hover-racer for Vircon32, written in Lua
+-- V32Racer (project: V32Racer) -- a 2.5D banking hover-racer for Vircon32, written in Lua
 -- (v32lua).  Pole Position / Rad Racer / F-Zero by way of Stunt Runner: the
 -- road is classic pseudo-3D, but it ROLLS -- corners are banked, some
 -- straights corkscrew -- and the craft banks with it.
@@ -14,9 +14,9 @@
 --#title "V32Racer"
 
 -- One texture: every sprite, backdrop and bit of big text (see tools/gen_sprites.py).
---#texture TEX_MAIN "assets/rimrunner_sprites.png"
+--#texture TEX_MAIN "assets/V32Racer_sprites.png"
 -- A second one for the backdrops, sun / planet and drifting sprites.
---#texture TEX_B "assets/rimrunner_bg.png"
+--#texture TEX_B "assets/V32Racer_bg.png"
 -- A third one for the road: pre-sheared strips (see tools/gen_road.py).
 --#texture TEX_R "assets/v32racer_road.png"
 
