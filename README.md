@@ -330,3 +330,9 @@ difficulties) and the draw-log preview only.
 - MOO MEADOWS: a cow stands in the road now and then (first no earlier than 0.30 of a lap, never on
   or near boost pads or barrel rolls).  Hitting it stops you dead; it then slides sideways off the
   road.  Rivals steer around it.  Logic in rivals.lua (`Rivals.cow_update`), drawn in `Road.objects`.
+
+## v0.22
+
+- Title menu: START now confirms the highlighted row like A (it used to jump to course select from
+  any row, which made SETTINGS look broken).
+- Course select: the difficulty name and pips are gone from the title bar.

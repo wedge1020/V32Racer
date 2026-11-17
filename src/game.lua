@@ -407,30 +407,26 @@ function Game.update_title()
     if GM_TMENU < 0 then GM_TMENU = TM_ROWS - 1 end
     if GM_TMENU >= TM_ROWS then GM_TMENU = 0 end
     if GM_TMENU ~= old then Audio.blip() end
-    if btnp(4) then
-        Audio.confirm()
-        Game.enter_select()
-        return
-    end
+    local go = btnp(5) or btnp(4)       -- A or START confirms the highlighted row
     local adj = 0
     if btnp(0) then adj = -1 end
     if btnp(1) then adj = 1 end
     if GM_TMENU == 0 then
-        if btnp(5) then
+        if go then
             Audio.confirm()
             Game.enter_select()
         end
     elseif GM_TMENU == 1 then
-        if adj == 0 and btnp(5) then adj = 1 end
+        if adj == 0 and go then adj = 1 end
         if adj ~= 0 then Game.set_language(LANG + adj) end
     elseif GM_TMENU == 2 then
         if adj ~= 0 then
             Game.set_difficulty(DIFFICULTY + adj)
-        elseif btnp(5) then
+        elseif go then
             if DIFFICULTY >= 3 then Game.set_difficulty(0) else Game.set_difficulty(DIFFICULTY + 1) end
         end
     else
-        if btnp(5) then Game.open_settings() end
+        if go then Game.open_settings() end
     end
 end
 
@@ -607,13 +603,6 @@ function Game.draw_select()
     rectfill(0, 0, SCREEN_W - 1, SCREEN_H - 1, rgba(24, 12, 40, 150))
     Hud.panel(0, 0, SCREEN_W - 1, SEL_BAR_H)
     Hud.center(HALF_W, SEL_IND_Y, T(S_SELECT))
-    -- the difficulty (set on the title screen), as a name and four pips
-    print(SEL_IND_X, SEL_IND_Y, T(S_DIFF + DIFFICULTY))
-    for k = 0, 3 do
-        local pr, pg, pb = 60, 50, 90
-        if k <= DIFFICULTY then pr = 255; pg = 90 + 40 * (3 - k); pb = 90 end
-        rectfill(SEL_IND_PIP_X + k * SEL_IND_PIP_DX, SEL_IND_PIP_Y, SEL_IND_PIP_X + k * SEL_IND_PIP_DX + SEL_IND_PIP_W - 1, SEL_IND_PIP_Y + 9, rgba(pr, pg, pb))
-    end
     local bl = T(S_BEST)
     local bx = SEL_BEST_X + #bl * 10 + 10
     for i = 0, COURSE_COUNT - 1 do

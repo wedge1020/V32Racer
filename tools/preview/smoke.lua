@@ -91,7 +91,7 @@ step(5)
 step(1, 2); step(1, 2); step(1, 2); expect("on PLAY", GM_TMENU == 0)
 step(1, 5); expect("A on PLAY -> select", GM_STATE == 1)
 step(1, 6); expect("B -> title", GM_STATE == 0 and GM_TMENU == 0)
-step(1, 3); step(1, 4); expect("START from any row -> select", GM_STATE == 1)
+step(1, 3); step(1, 2); step(1, 4); expect("START on PLAY -> select", GM_STATE == 1)
 step(5)
 -- select screen in all three languages (prints are type-checked)
 for lg = 0, 2 do LANG = lg; step(3) end
