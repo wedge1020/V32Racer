@@ -354,8 +354,9 @@ difficulties) and the draw-log preview only.
 
 ## v0.25
 
-- MOO MEADOWS fences now run alongside the road: each panel is a stretched, turned `FENCE_RAIL` sprite
-  laid between consecutive posts (`Road.fence_rail`; still one draw per panel), instead of a billboard
-  facing the camera.  The old billboard FENCE is no longer used on the course.
-- No more random fences out in the fields: the scenery between the panels is cows, calves, barns,
-  hay bales and sunflowers (denser than before).
+- MOO MEADOWS fences redesigned: the top rail is drawn like the road's white shoulder strip (a sheared
+  `Road.pgram` strip from post to post, converging on the horizon and following hills) with a thin
+  vertical post every 6th segment (`Road.fence_rail`).  Crossing gaps leave out two posts per side.
+- No more random fences out in the fields: the scenery between the posts is cows, calves, barns,
+  hay bales and sunflowers (denser than before).  The old billboard FENCE sprite is no longer used.
+- Cost on MOO MEADOWS: ~300 draws average (was ~240), Lua ops ~42k (was ~38k), worst GPU 5.9 of 9.

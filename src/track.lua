@@ -455,8 +455,8 @@ end
 
 -- Scenery in stretches: a few dozen segments of cow pasture, then an orchard,
 -- then a farmyard with a barn or a windmill, and so on (pastures come twice as often).
--- MOO MEADOWS: both sides of the road are fenced (a panel every 3rd segment),
--- except at the four cow crossings, where three panels are left out on each side.
+-- MOO MEADOWS: both sides of the road are fenced (a post every 6th segment),
+-- except at the four cow crossings, where two panels are left out on each side.
 -- Pasture, orchard and farmyard scenery stands between the panels.
 function Track.decorate_meadow()
     -- the crossing spots: near these fractions of the lap, on a gentle straight
@@ -482,9 +482,10 @@ function Track.decorate_meadow()
         end
         left = left - 1
         local f = PROP_FENCE
+        if i % 6 ~= 0 then f = 0 end               -- a post every 6th segment (the rail runs post to post)
         for k = 0, TRK_XN - 1 do
             local d = i - TRK_XING[k]
-            if d >= -4 and d <= 4 then f = 0 end
+            if d >= -5 and d <= 5 then f = 0 end
         end
         TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + f * 64 + f
         -- 'cow crossing' signs, both sides, two of them (about 26 and 11 segments, i.e. ~5000 and ~2000 units) before each gap

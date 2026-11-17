@@ -1466,30 +1466,42 @@ end
 
 -- Roadside props standing at edge idx (a separate function so the far road,
 -- with no gantry or rival at the edge, can call it directly).
--- MOO MEADOWS fences run alongside the road: each fence panel is one stretched,
--- turned FENCE_RAIL sprite laid between this panel's post and the next one out
--- (props are visited far to near, so the previous panel on the same side is the
--- farther one).  FN_* hold that previous panel for the left (0) and right (1) side.
-FN_I = {}; FN_X = {}; FN_Y = {}; FN_S = {}
+-- MOO MEADOWS fences run alongside the road.  The top rail is drawn like the road's
+-- white shoulder strip: a sheared strip (Road.pgram) from the previous (farther)
+-- panel's post top to this one's, so it converges on the horizon with the road and
+-- follows hills; a thin vertical post stands at each panel.  FN_* hold the previous
+-- panel of the left (0) and right (1) side (props are visited far to near).
+FN_I = {}; FN_X = {}; FN_Y = {}; FN_W = {}
 FN_I[0] = -99; FN_I[1] = -99
-function Road.fence_rail(side, idx, px0, py0, sc)
-    local ok = FN_I[side] == (idx + 3) % TRK_N
-    if ok then
-        local dx = px0 - FN_X[side]
-        local dy = py0 - FN_Y[side]
-        if dx < 0 then dx = -dx; dy = -dy end
-        if (px0 > -90 or FN_X[side] > -90) and (px0 < SCREEN_W + 90 or FN_X[side] < SCREEN_W + 90) then
-            local len = math.sqrt(dx * dx + dy * dy)
-            ioports.gpu.region = REGION_FENCE_RAIL
-            ioports.gpu.scaleX = len * 0.0078125 + 0.02
-            ioports.gpu.scaleY = (sc + FN_S[side]) * 1.0
-            ioports.gpu.angle = ROT_SIGN * math.atan2(dy, dx)
-            ioports.gpu.x = (px0 + FN_X[side]) * 0.5
-            ioports.gpu.y = (py0 + FN_Y[side]) * 0.5
-            ioports.gpu.draw("rotozoom")
+function Road.fence_rail(side, idx, px0, py0, wN)
+    local h = 0.15 * wN                              -- fence height on screen
+    local tx = px0 - h * RD_PS                       -- top of the post
+    local ty = py0 - h * RD_PC
+    if wN > 5 and px0 > -60 and px0 < SCREEN_W + 60 then
+        local pw = wN * 0.05
+        if pw < 1.5 then pw = 1.5 end
+        ioports.gpu.region = REGION_SOLID
+        ioports.gpu.multiply = rgba(242, 236, 224)
+        ioports.gpu.scaleX = pw * 0.125
+        ioports.gpu.scaleY = h * 0.125
+        ioports.gpu.angle = -ROT_SIGN * RD_ROLL
+        ioports.gpu.x = (px0 + tx) * 0.5
+        ioports.gpu.y = (py0 + ty) * 0.5
+        ioports.gpu.draw("rotozoom")
+    end
+    if FN_I[side] == (idx + 6) % TRK_N then
+        local fx = FN_X[side]
+        if tx > -90 or fx > -90 then
+            if tx < SCREEN_W + 90 or fx < SCREEN_W + 90 then
+                local rw = wN * 0.09
+                if rw < 1.5 then rw = 1.5 end
+                ioports.gpu.multiply = rgba(250, 246, 236)
+                Road.pgram(fx, FN_Y[side], tx, ty, -RD_ROLL, rw)
+            end
         end
     end
-    FN_I[side] = idx; FN_X[side] = px0; FN_Y[side] = py0; FN_S[side] = sc
+    ioports.gpu.multiply = 0xFFFFFFFF
+    FN_I[side] = idx; FN_X[side] = tx; FN_Y[side] = ty
 end
 
 function Road.props(idx, uN, vN, wN, aN, pk)
@@ -1541,7 +1553,7 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local px0 = lx + off * pc
             local sc = PROP_K[pl] * wN / ROAD_HALF
             if pl == PROP_FENCE then
-                Road.fence_rail(0, idx, px0, ly - off * ps, sc)
+                Road.fence_rail(0, idx, px0, ly - off * ps, wN)
                 ioports.gpu.angle = -rs * roll
             elseif px0 > -90 - 0.5 * RD_PROP_W[pl] * sc then
                 ioports.gpu.region = PROP_REGION[pl]
@@ -1557,7 +1569,7 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local px0 = bx + off * pc
             local sc = PROP_K[pr] * wN / ROAD_HALF
             if pr == PROP_FENCE then
-                Road.fence_rail(1, idx, px0, by - off * ps, sc)
+                Road.fence_rail(1, idx, px0, by - off * ps, wN)
                 ioports.gpu.angle = -rs * roll
             elseif px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * sc then
                 ioports.gpu.region = PROP_REGION[pr]
