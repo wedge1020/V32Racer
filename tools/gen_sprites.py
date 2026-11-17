@@ -496,17 +496,17 @@ def d_logo(w, h):
     tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1] - 2
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    if LOGO_STREAKS == "bold":                           # cyan / fuchsia streaks: wedges whose tips point at each
-        for k in range(7):                               # other near the middle, widening out to the sprite's edges
-            yy = 12 + k * 14
-            tip = 120 + (k % 3) * 22                     # cyan tip (x), pointing right
-            for x in range(0, w):
-                hh = min(6, 1 + (tip - x) // 7) if x < tip else 0     # thickness grows towards the edge
-                if hh > 0: d.rectangle([x, yy + 2 - hh // 2, x, yy + 2 - hh // 2 + hh - 1], fill=(140, 235, 255, 255))
-            tip2 = w - 120 - ((k + 1) % 3) * 22          # fuchsia tip (x), pointing left
-            for x in range(tip2, w):
-                hh = min(6, 1 + (x - tip2) // 7)
-                if hh > 0: d.rectangle([x, yy + 7 - hh // 2, x, yy + 7 - hh // 2 + hh - 1], fill=(255, 130, 200, 255))
+    if LOGO_STREAKS == "bold":                           # cyan / fuchsia lines, interleaved, running behind the whole
+        for k in range(14):                              # logo and ending in points at both ends; a bit transparent
+            yy = 10 + k * 7
+            col = (140, 235, 255, 150) if k % 2 == 0 else (255, 130, 200, 150)
+            xl = 6 + ((k * 5) % 4) * 14                  # left tip (x), staggered
+            xr = w - 7 - ((k * 3) % 4) * 14              # right tip
+            for x in range(xl, xr + 1):
+                dist = min(x - xl, xr - x)
+                hh = min(5, 1 + dist // 6)
+                y0 = yy + 3 - hh // 2
+                d.rectangle([x, y0, x, y0 + hh - 1], fill=col)
     elif LOGO_STREAKS == "faint":                        # (the old look)
         for k in range(7):
             yy = 14 + k * 14

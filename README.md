@@ -414,7 +414,7 @@ difficulties) and the draw-log preview only.
   `T(S_DIFF + SEL_DIFF[course])` in its colour and the blurb after it (text is tinted through
   `ioports.gpu.multiply`, which `print()` leaves alone).
 - The CPU / GPU readout is off by default (`GM_DEBUG = 0`); Y still toggles it.
-- Logo: the streak lines are now bold cyan / fuchsia wedges whose tips point at each other near the
-  middle and widen out to the sprite's edges; the white line behind the letters is gone.  The LOGO sprite
+- Logo: the streak lines are now 14 interleaved cyan / fuchsia lines (semi-transparent) running behind the whole
+  logo and ending in points at both ends; the white line behind the letters is gone.  The LOGO sprite
   is now 640 px wide (was 560) so the lines reach the screen edges.  `tools/gen_sprites.py`:
   `LOGO_STREAKS` ("bold" default, "faint" = the old look, "off"); the sprites were regenerated.
