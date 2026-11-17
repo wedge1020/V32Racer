@@ -435,7 +435,7 @@ function Track.meadow_pick(zone)
         if k < 0.30 then return PROP_COW_A end
         if k < 0.55 then return PROP_COW_B end
         if k < 0.68 then return PROP_CALF end
-        if k < 0.82 then return PROP_FENCE end
+        if k < 0.82 then return PROP_COW_A end
         if k < 0.92 then return PROP_HAYBALE end
         return PROP_SUNFLOWER
     elseif zone == 1 then
@@ -448,7 +448,7 @@ function Track.meadow_pick(zone)
     if k < 0.12 then return PROP_BARN end
     if k < 0.22 then return PROP_BARN end        -- (windmills live on the horizon, where their sails can be seen turning)
     if k < 0.46 then return PROP_HAYBALE end
-    if k < 0.64 then return PROP_FENCE end
+    if k < 0.64 then return PROP_COW_B end
     if k < 0.82 then return PROP_SUNFLOWER end
     return PROP_COW_A
 end
@@ -496,8 +496,8 @@ function Track.decorate_meadow()
             end
         end
         -- scenery in between
-        local dens = 0.55
-        if zone == 1 then dens = 0.45 end
+        local dens = 0.62
+        if zone == 1 then dens = 0.50 end
         local l = 0
         local r = 0
         if Track.rnd() < dens then l = Track.meadow_pick(zone) end

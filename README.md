@@ -351,3 +351,11 @@ difficulties) and the draw-log preview only.
 - MOO MEADOWS: yellow diamond "cow crossing" warning signs (new sprite COWSIGN, PROP_COWSIGN) on both
   sides, two before each crossing (about 26 and 11 segments ahead of the gap).  The sprite sheet was
   regenerated (`python3 tools/gen_sprites.py`); region ids are unchanged apart from the appended one.
+
+## v0.25
+
+- MOO MEADOWS fences now run alongside the road: each panel is a stretched, turned `FENCE_RAIL` sprite
+  laid between consecutive posts (`Road.fence_rail`; still one draw per panel), instead of a billboard
+  facing the camera.  The old billboard FENCE is no longer used on the course.
+- No more random fences out in the fields: the scenery between the panels is cows, calves, barns,
+  hay bales and sunflowers (denser than before).

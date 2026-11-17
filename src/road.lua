@@ -1466,6 +1466,32 @@ end
 
 -- Roadside props standing at edge idx (a separate function so the far road,
 -- with no gantry or rival at the edge, can call it directly).
+-- MOO MEADOWS fences run alongside the road: each fence panel is one stretched,
+-- turned FENCE_RAIL sprite laid between this panel's post and the next one out
+-- (props are visited far to near, so the previous panel on the same side is the
+-- farther one).  FN_* hold that previous panel for the left (0) and right (1) side.
+FN_I = {}; FN_X = {}; FN_Y = {}; FN_S = {}
+FN_I[0] = -99; FN_I[1] = -99
+function Road.fence_rail(side, idx, px0, py0, sc)
+    local ok = FN_I[side] == (idx + 3) % TRK_N
+    if ok then
+        local dx = px0 - FN_X[side]
+        local dy = py0 - FN_Y[side]
+        if dx < 0 then dx = -dx; dy = -dy end
+        if (px0 > -90 or FN_X[side] > -90) and (px0 < SCREEN_W + 90 or FN_X[side] < SCREEN_W + 90) then
+            local len = math.sqrt(dx * dx + dy * dy)
+            ioports.gpu.region = REGION_FENCE_RAIL
+            ioports.gpu.scaleX = len * 0.0078125 + 0.02
+            ioports.gpu.scaleY = (sc + FN_S[side]) * 1.0
+            ioports.gpu.angle = ROT_SIGN * math.atan2(dy, dx)
+            ioports.gpu.x = (px0 + FN_X[side]) * 0.5
+            ioports.gpu.y = (py0 + FN_Y[side]) * 0.5
+            ioports.gpu.draw("rotozoom")
+        end
+    end
+    FN_I[side] = idx; FN_X[side] = px0; FN_Y[side] = py0; FN_S[side] = sc
+end
+
 function Road.props(idx, uN, vN, wN, aN, pk)
     local rs = ROT_SIGN
     local roll = RD_ROLL
@@ -1514,7 +1540,10 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local off = -(PROP_OFF[pl] + (idx * 13 % 5) * PROP_JS[pl]) * wN
             local px0 = lx + off * pc
             local sc = PROP_K[pl] * wN / ROAD_HALF
-            if px0 > -90 - 0.5 * RD_PROP_W[pl] * sc then
+            if pl == PROP_FENCE then
+                Road.fence_rail(0, idx, px0, ly - off * ps, sc)
+                ioports.gpu.angle = -rs * roll
+            elseif px0 > -90 - 0.5 * RD_PROP_W[pl] * sc then
                 ioports.gpu.region = PROP_REGION[pl]
                 ioports.gpu.scaleX = sc
                 ioports.gpu.scaleY = sc
@@ -1527,7 +1556,10 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local off = (PROP_OFF[pr] + (idx * 7 % 5) * PROP_JS[pr]) * wN
             local px0 = bx + off * pc
             local sc = PROP_K[pr] * wN / ROAD_HALF
-            if px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * sc then
+            if pr == PROP_FENCE then
+                Road.fence_rail(1, idx, px0, by - off * ps, sc)
+                ioports.gpu.angle = -rs * roll
+            elseif px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * sc then
                 ioports.gpu.region = PROP_REGION[pr]
                 ioports.gpu.scaleX = sc
                 ioports.gpu.scaleY = sc
@@ -1720,6 +1752,7 @@ function Road.render(pos, px, roll)
     local rs     = ROT_SIGN
     RD_ROLL = roll
     RD_PV   = CAR_Y
+    FN_I[0] = -99; FN_I[1] = -99
     RD_SIN  = sinR
     RD_COS  = cosR
     RD_MPH  = system.frames() // 6

@@ -963,6 +963,19 @@ def d_fence(w, h):
         c.rect(px + 6, h * 0.14, px + 10, h, SH)
     return c.finish()
 
+def d_fence_rail(w, h):
+    """A run of fence meant to be STRETCHED between two posts (Road.fence_rail): two rails
+    and a post at each end, so fences run alongside the road instead of facing the camera."""
+    c = Canvas(w, h)
+    WOOD, SH = (250, 244, 232), (214, 200, 190)
+    for ry in (h * 0.20, h * 0.52):
+        c.rect(0, ry, w, ry + h * 0.15, WOOD)
+        c.rect(0, ry + h * 0.10, w, ry + h * 0.15, SH)
+    for px in (0, w - 5):
+        c.rect(px, 0, px + 5, h, WOOD)
+        c.rect(px + 3, 0, px + 5, h, SH)
+    return c.finish()
+
 def d_sunflower(w, h):
     c = Canvas(w, h)
     cx, cy, R = w / 2.0, h * 0.30, w * 0.40
@@ -1433,6 +1446,7 @@ ITEMS += [
     ("MINE",          56,   56,  28,          50,          anime(d_mine, 2, 5)),
     # MOO MEADOWS: the 'cow crossing' warning sign
     ("COWSIGN",       56,   88,  28,          86,          anime(d_cowsign, 2, 6)),
+    ("FENCE_RAIL",    128,  24,  64,          24,          anime(d_fence_rail, 2, 6)),
 ]
 
 # Second sheet (assets/V32Racer_bg.png): everything drawn only by the
