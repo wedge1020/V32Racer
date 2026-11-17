@@ -24,7 +24,13 @@ local GS_FINISH    = 4
 
 GM_STATE    = 0
 GM_TIMER    = 0           -- frames spent in the current state
-GM_SEL      = 0           -- course highlighted on the select screen
+GM_SEL      = 0           -- course highlighted on the select screen (a course id, not a row)
+-- the select list runs by stated difficulty (EASY, MEDIUM, HARD, EXPERT), SUNSET COAST first:
+SEL_ORDER = {}                -- row -> course id
+SEL_ROW   = {}                -- course id -> row
+SEL_ORDER[0] = 0; SEL_ORDER[1] = 6; SEL_ORDER[2] = 1; SEL_ORDER[3] = 4
+SEL_ORDER[4] = 2; SEL_ORDER[5] = 5; SEL_ORDER[6] = 3; SEL_ORDER[7] = 7
+for r = 0, 7 do SEL_ROW[SEL_ORDER[r]] = r end
 -- Course-select geometry (pixels; BIOS font cells are 10 x 16).  Plain globals so
 -- tools/preview/selcheck.lua can verify that every string fits.
 SEL_FONT_W = 10
@@ -82,6 +88,7 @@ GM_GOV      = 0
 GM_NEWBEST  = 0
 GM_RESULT_PLACE = 0
 GM_BEST     = {}          -- best race time per course, in frames (0 = none)
+GM_RSTCONF  = 0           -- settings: RESET RECORDS row, 0 idle / 1 asked to confirm / 2 done
 GM_CPU      = 0
 GM_GPU      = 0
 
@@ -245,10 +252,12 @@ function Game.update()
     elseif GM_STATE == GS_SELECT then
         if TRK_LOADED >= 0 then Game.attract_update(dt) end      -- (not on half-built arrays)
         local old = GM_SEL
-        if btnp(2) then GM_SEL = GM_SEL - 1 end
-        if btnp(3) then GM_SEL = GM_SEL + 1 end
-        if GM_SEL < 0 then GM_SEL = COURSE_COUNT - 1 end
-        if GM_SEL >= COURSE_COUNT then GM_SEL = 0 end
+        local row = SEL_ROW[GM_SEL]
+        if btnp(2) then row = row - 1 end
+        if btnp(3) then row = row + 1 end
+        if row < 0 then row = COURSE_COUNT - 1 end
+        if row >= COURSE_COUNT then row = 0 end
+        GM_SEL = SEL_ORDER[row]
         if GM_SEL ~= old then
             Audio.blip()
             if GM_LOADPH == 1 and TRK_PC ~= GM_SEL then
@@ -464,8 +473,8 @@ function Game.unpause()
 end
 
 function Game.update_pause()
-    local last = 5                  -- rows 0..5; from the title there is no QUIT row
-    if GM_SETFROM == 1 then last = 4 end
+    local last = 6                  -- rows 0..6; from the title there is no QUIT row
+    if GM_SETFROM == 1 then last = 5 end
     if btnp(2) then GM_MENU = GM_MENU - 1; Audio.blip() end
     if btnp(3) then GM_MENU = GM_MENU + 1; Audio.blip() end
     if GM_MENU < 0 then GM_MENU = last end
@@ -488,13 +497,33 @@ function Game.update_pause()
         ROT_SIGN = -ROT_SIGN
         Audio.blip()
     elseif GM_MENU == 5 and btnp(5) then
+        if GM_RSTCONF == 0 then
+            GM_RSTCONF = 1
+            Audio.blip()
+        else
+            Game.reset_records()
+            GM_RSTCONF = 2
+            Audio.confirm()
+        end
+    elseif GM_MENU == 6 and btnp(5) then
         Game.unpause()
         Audio.engine_stop()
         Game.enter_select()
         Audio.play_music(0)
     end
+    if GM_MENU ~= 5 then GM_RSTCONF = 0 end
     if btnp(4) and GM_MENU ~= 0 then Game.leave_pause() end
     if GM_SETFROM == 1 and btnp(6) and GM_PAUSED == 1 then Game.leave_pause() end      -- B backs out of SETTINGS
+end
+
+-- Wipe every best time (all four difficulties) from the card and the screen.
+function Game.reset_records()
+    for d = 0, 3 do
+        for c = 0, 7 do memcard.save(0, MC_BEST_BASE + d * 8 + c) end
+    end
+    for i = 0, COURSE_COUNT - 1 do GM_BEST[i] = 0 end
+    memcard.save(MC_FLAG_VALUE, MC_FLAG)
+    memcard.title("V32Racer")
 end
 
 function Game.leave_pause()
@@ -605,8 +634,9 @@ function Game.draw_select()
     Hud.center(HALF_W, SEL_IND_Y, T(S_SELECT))
     local bl = T(S_BEST)
     local bx = SEL_BEST_X + #bl * 10 + 10
-    for i = 0, COURSE_COUNT - 1 do
-        local y = SEL_Y0 + i * SEL_PITCH
+    for r = 0, COURSE_COUNT - 1 do
+        local i = SEL_ORDER[r]
+        local y = SEL_Y0 + r * SEL_PITCH
         if i == GM_SEL then
             rectfill(SEL_X0, y, SEL_X1, y + SEL_BOX_H - 1, rgba(255, 150, 200, 235))
             rectfill(SEL_X0 + SEL_BORD, y + SEL_BORD, SEL_X1 - SEL_BORD, y + SEL_BOX_H - 1 - SEL_BORD, rgba(40, 24, 70, 240))
@@ -703,9 +733,16 @@ function Game.draw_pause()
     else
         print(430, y + 120, T(S_FLIPPED))
     end
+    if GM_MENU == 5 then print(180, y + 150, ">") end
+    print(200, y + 150, T(S_RESET))
+    if GM_RSTCONF == 1 then
+        print(430, y + 150, T(S_RESET_SURE))
+    elseif GM_RSTCONF == 2 then
+        print(430, y + 150, T(S_RESET_DONE))
+    end
     if GM_SETFROM == 0 then
-        if GM_MENU == 5 then print(180, y + 150, ">") end
-        print(200, y + 150, T(S_QUIT))
+        if GM_MENU == 6 then print(180, y + 180, ">") end
+        print(200, y + 180, T(S_QUIT))
     end
     Hud.center(HALF_W, SCREEN_H - 50, T(S_BANK_HELP))
 end

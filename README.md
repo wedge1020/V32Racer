@@ -367,3 +367,11 @@ difficulties) and the draw-log preview only.
 - v0.25b: the two rails are further apart (top at 0.19, lower at 0.07 of the half-width) and every other
   roadside object on MOO MEADOWS stands 0.5 half-widths further back, clear of the fence
   (`PROP_OFF` is now reset on every course load).
+
+## v0.26
+
+- Course select now lists the courses by stated difficulty, SUNSET COAST first: SUNSET COAST, MOO MEADOWS
+  (EASY), RED MESA RUN, REEF RUSH (MEDIUM), NEON SPIRE, ORBIT RUN (HARD), SKYLOOP, STAR FRONT (EXPERT).
+  Course ids, saves and music are unchanged (`SEL_ORDER` / `SEL_ROW` in game.lua map rows to courses).
+- Settings (title and pause): RESET RECORDS wipes every best time on all four difficulties; press A
+  once to be asked, again to clear (moving off the row cancels).  QUIT TO MENU moved down a row.

@@ -81,9 +81,15 @@ step(1, 3); expect("on SETTINGS", GM_TMENU == 3)
 step(1, 5); expect("A opens settings", GM_PAUSED == 1 and GM_SETFROM == 1)
 step(5)
 for i = 1, 6 do step(1, 3) end
-expect("menu has 5 rows (no QUIT)", GM_MENU >= 0 and GM_MENU <= 4)
+expect("menu has 6 rows (no QUIT)", GM_MENU >= 0 and GM_MENU <= 5)
 step(1, 3); step(1, 3); step(1, 3); step(1, 3); step(1, 3)
-expect("menu wraps within 0..4", GM_MENU <= 4)
+expect("menu wraps within 0..5", GM_MENU <= 5)
+-- RESET RECORDS (row 5): the first A asks, the second clears
+GM_BEST[0] = 1234; memcard.save(1234, (10 + DIFFICULTY * 8))
+while GM_MENU ~= 5 do step(1, 3) end
+step(1, 5); expect("reset asks first", GM_RSTCONF == 1 and GM_BEST[0] == 1234)
+step(1, 3); step(1, 2); expect("leaving the row cancels", GM_RSTCONF == 0 and GM_MENU == 5)
+step(1, 5); step(1, 5); expect("second A clears", GM_BEST[0] == 0 and GM_RSTCONF == 2 and memcard.load((10 + DIFFICULTY * 8)) == 0)
 local q0 = RD_QUALITY
 step(1, 6); expect("B backs out of settings", GM_PAUSED == 0 and GM_SETFROM == 0 and GM_STATE == 0)
 step(1, 5); expect("settings again", GM_PAUSED == 1); step(1, 4); expect("START closes too", GM_PAUSED == 0)
@@ -96,7 +102,9 @@ step(5)
 -- select screen in all three languages (prints are type-checked)
 for lg = 0, 2 do LANG = lg; step(3) end
 LANG = 0
-step(1, 3); step(1, 2)          -- move selection
+step(1, 3); expect("select runs by difficulty: SUNSET COAST then MOO MEADOWS", GM_SEL == 6)
+step(1, 3); expect("then RED MESA RUN", GM_SEL == 1)
+step(1, 2); step(1, 2)          -- move selection back to the top
 for c=0,7 do
   step(1, 5)                    -- A: start race c  (selection index = c after moves)
   step(60*3+10, nil, {[5]=true})   -- countdown
