@@ -71,6 +71,7 @@ RD_PA = 0              --   (roll + RD_RX): props turn with the sky, see Road.ob
 -- through the ports (as REGION_BGWIN is for the backdrop).
 -- ----------------------------------------------------------------------------
 local RD_REG_BAND = 61     -- TEX_R: window of a sheared tile
+local RD_REG_SW2  = 68     -- TEX_R: 68 / 69 outer-rumble swatch (parity 0 / 1; NEON SPIRE's fuchsia)
 local RD_REG_SW   = 62     -- TEX_R: 62..64 rumble / asphalt / lane swatch, parity 0; 65..67 parity 1
 RD_TAPER   = 3.0
 RD_TAPK    = 0.02
@@ -592,6 +593,7 @@ function Road.def_swatches()
         for k = 0, 2 do
             Regions.define(TEX_R, RD_REG_SW + p * 3 + k, 688 + k * 16, y0, 695 + k * 16, y0 + 7, 4, 4)
         end
+        Regions.define(TEX_R, RD_REG_SW2 + p, 1008, y0, 1015, y0 + 7, 4, 4)
     end
     ioports.gpu.texture = TEX_MAIN
 end
@@ -1264,8 +1266,32 @@ function Road.m2_flush()
         ioports.gpu.region = rg
         local k = 1.12
         local pw = 0.12 * nw + dwb
-        Road.arect(fx - k * ax, fy - k * ay, nx - k * bx, ny - k * by, pw, -1)
-        Road.arect(fx + k * ax, fy + k * ay, nx + k * bx, ny + k * by, pw, 1)
+        if TH_ROADSET == 2 then
+            -- NEON SPIRE: a double shoulder, the outer half fuchsia, the inner half cyan, with a small gap between
+            k = 1.15
+            pw = 0.06 * nw + dwb
+            ioports.gpu.region = RD_REG_SW2 + RD_RPAR
+            Road.arect(fx - k * ax, fy - k * ay, nx - k * bx, ny - k * by, pw, -1)
+            Road.arect(fx + k * ax, fy + k * ay, nx + k * bx, ny + k * by, pw, 1)
+            -- the gap: a dark strip over the middle of the two
+            k = 1.095
+            pw = 0.03 * nw + dwb
+            ioports.gpu.texture = TEX_MAIN
+            ioports.gpu.region = REGION_SOLID
+            ioports.gpu.multiply = rgba(30, 22, 70, 255)
+            Road.arect(fx - k * ax, fy - k * ay, nx - k * bx, ny - k * by, pw, -1)
+            Road.arect(fx + k * ax, fy + k * ay, nx + k * bx, ny + k * by, pw, 1)
+            ioports.gpu.texture = TEX_R
+            ioports.gpu.multiply = 0xFFFFFFFF
+            k = 1.06
+            pw = 0.06 * nw + dwb
+            ioports.gpu.region = rg
+            Road.arect(fx - k * ax, fy - k * ay, nx - k * bx, ny - k * by, pw, -1)
+            Road.arect(fx + k * ax, fy + k * ay, nx + k * bx, ny + k * by, pw, 1)
+        else
+            Road.arect(fx - k * ax, fy - k * ay, nx - k * bx, ny - k * by, pw, -1)
+            Road.arect(fx + k * ax, fy + k * ay, nx + k * bx, ny + k * by, pw, 1)
+        end
         ioports.gpu.region = rg + 1
         pw = 0.12 * (nw - fw) + dwb + 1.5
         Road.arect(fx - ax, fy - ay, nx - bx, ny - by, pw, -1)
@@ -1276,8 +1302,13 @@ function Road.m2_flush()
             local kf = 0.335
             local kn = 0.335
             ioports.gpu.region = rg + 2
-            Road.arect(fx - kf * ax, fy - kf * ay, nx - kn * bx, ny - kn * by, pw, 0)
-            Road.arect(fx + kf * ax, fy + kf * ay, nx + kn * bx, ny + kn * by, pw, 0)
+            if TH_ROADSET == 2 then
+                -- NEON SPIRE: a single centre line
+                Road.arect(fx, fy, nx, ny, pw, 0)
+            else
+                Road.arect(fx - kf * ax, fy - kf * ay, nx - kn * bx, ny - kn * by, pw, 0)
+                Road.arect(fx + kf * ax, fy + kf * ay, nx + kn * bx, ny + kn * by, pw, 0)
+            end
         end
         ioports.gpu.texture = TEX_MAIN
         ioports.gpu.region = REGION_SOLID
@@ -1461,6 +1492,33 @@ function Road.mark(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN, lane, idx)
     end
     Road.pgram(cxF + (cxN - cxF) * 0.2 + la * math.cos(aa), cyF + (cyN - cyF) * 0.2 + la * math.sin(aa),
                cxF + (cxN - cxF) * 0.8 + lb * math.cos(ab), cyF + (cyN - cyF) * 0.8 + lb * math.sin(ab), (aa + ab) * 0.5, 0.18 * (wa + wb))
+    ioports.gpu.multiply = 0xFFFFFFFF
+end
+
+-- NEON SPIRE zebra crossing over a stretch (TRK_XWK): seven pale bars along the road, one pgram each
+-- (like a boost pad, so they follow bends, banks and hills).
+function Road.crosswalk(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN)
+    if vN > RD_YLIM then
+        if vN - vF < 0.5 then return end
+        local t = (RD_YLIM - vF) / (vN - vF)
+        if t <= 0 then return end
+        cxN = cxF + (cxN - cxF) * t
+        cyN = cyF + (cyN - cyF) * t
+        wN = wF + (wN - wF) * t
+        aN = aF + (aN - aF) * t
+    end
+    ioports.gpu.multiply = rgba(196, 214, 238)
+    local ca = (aF + aN) * 0.5
+    local pw = 0.07 * (wF + wN)
+    local cf = math.cos(aF)
+    local sf = math.sin(aF)
+    local cn = math.cos(aN)
+    local sn = math.sin(aN)
+    for i = -3, 3 do
+        local lF = i * 0.27 * wF
+        local lN = i * 0.27 * wN
+        Road.pgram(cxF + lF * cf, cyF + lF * sf, cxN + lN * cn, cyN + lN * sn, ca, pw)
+    end
     ioports.gpu.multiply = 0xFFFFFFFF
 end
 
@@ -2000,7 +2058,7 @@ function Road.render(pos, px, roll)
                     end
                     RD_RNX = cxN; RD_RNY = cyN; RD_RNW = wN; RD_RNC = ecN; RD_RNS = esN; RD_RNV = vN
                     -- the start line and boost pads go over the rectangles
-                    if idx <= 1 or flag > 0 then
+                    if idx <= 1 or flag > 0 or TRK_XWK[idx] == 1 then
                         nb = math.floor((wN - wF) / (RD_M2K * wF) + 0.9)
                         if nb < 1 then nb = 1 end
                         Road.m2_flush()
@@ -2047,6 +2105,9 @@ function Road.render(pos, px, roll)
                 end
                 if TRK_FNC[idx] == 1 and wN > 4 and (RD_QUALITY == 0 or wN > 40) then
                     Road.fenceline(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN)
+                end
+                if TRK_XWK[idx] == 1 and wN > 8 then
+                    Road.crosswalk(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN)
                 end
                 if flag > 0 and wN > 5 then
                     if flag < 4 then

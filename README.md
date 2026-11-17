@@ -377,3 +377,25 @@ difficulties) and the draw-log preview only.
   once to be asked, again to clear (moving off the row cancels).  QUIT TO MENU moved down a row.
 - v0.26b: fix - the fence strips (`TRK_FNC`) were never cleared when another course loaded, so after MOO
   MEADOWS every course showed rails; they are now cleared on every load.
+
+## v0.27
+
+- NEON SPIRE: the white / red shoulder is now a double neon shoulder: cyan inside next to the road, fuchsia outside with a small dark gap between (a
+  shade darker on alternate stripes so the speed still reads).  Baked into road set 2 by
+  `tools/gen_road.py` (`ROAD_RUM[2]`, `ROAD_RUM2`; new outer-rumble swatch at x1008, TEX_R regions 68/69),
+  and drawn as two strips in the near road (`Road.m2_flush`, `TH_ROADSET == 2`).  The road texture
+  (assets/v32racer_road.png.zip) was regenerated.  (tools/gen_sprites.py's own copy of the road colour
+  tables is only used for the unused REGION_ROAD sprites and was left alone.)
+
+  v0.27b: order flipped (cyan inner).  The gap is baked into the tile rumble and the near road draws
+  fuchsia, then a dark `REGION_SOLID` strip, then cyan in `Road.m2_flush` (+~10 draws on NEON SPIRE).
+
+## v0.28
+
+- NEON SPIRE: seven zebra crossings (3 segments long, `Track.crosswalks`, `TRK_XWK`) on the gentle straights,
+  clear of boost pads and their EASY lead-in marks.  `Road.crosswalk` draws seven pale bars along the road
+  as `Road.pgram` strips (so they follow bends / banks / hills), called per stretch next to the fence / pad
+  code and forcing a `Road.m2_flush` first so they sit over the near-road rectangles.
+- NEON SPIRE: a single dashed centre line instead of the two lane dividers (road set 2 only; still three
+  lanes for the boost pads).  Baked in `tools/gen_road.py` (set 2 dashes) and `Road.m2_flush` (one centre
+  `Road.arect` instead of two).  The road texture was regenerated.

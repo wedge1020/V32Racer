@@ -52,6 +52,7 @@ TH_DR_VA    = 1.0      -- speed multiplier of the two drifting-sprite types
 TH_DR_VB    = 1.0
 TH_DR_BOB   = 0        -- vertical bob, pixels
 TH_DR_MUL   = 0xFFFFFFFF
+TRK_XWK = {}                 -- NEON SPIRE: 1 on the segments of a crosswalk (Road.crosswalk)
 TRK_FNC = {}                 -- MOO MEADOWS: 1 where the road edge is fenced (Road.fenceline)
 TRK_XING = {}; TRK_XN = 0   -- MOO MEADOWS cow crossings: segment of each fence gap
 TRK_OV0 = -1; TRK_OV1 = -1   -- STAR FRONT: segments over which the spiral's upper turn hangs overhead
@@ -111,6 +112,7 @@ function Track.init()
         TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
         TRK_FNC[i]   = 0
+        TRK_XWK[i]   = 0
     end
     for k = 1, PROP_COUNT do
         PROP_OFF[k] = 1.30 + (PROP_K[k] * REGION_W[PROP_REGION[k]]) * 0.5 / ROAD_HALF
@@ -132,6 +134,7 @@ function Track.reset()
         TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
         TRK_FNC[i]   = 0
+        TRK_XWK[i]   = 0
     end
     TRK_N = 0
     TRK_Y = 0
@@ -521,6 +524,33 @@ function Track.decorate_meadow()
     end
 end
 
+-- NEON SPIRE: a few zebra crossings (three segments long) on the gentle straights, clear of the
+-- boost pads, the start line and each other.
+function Track.crosswalks()
+    local N = TRK_N
+    local want = 7
+    local step = math.floor(N / want)
+    for k = 0, want - 1 do
+        local s0 = math.floor(step * (k + 0.5))
+        for j = 0, step - 1 do
+            local m = (s0 + j) % N
+            local ok = 1
+            if m < 40 or m > N - 20 then ok = 0 end
+            if ok == 1 then
+                for q = -4, 45 do
+                    local r = (m + q) % N
+                    if TRK_PROP[r] >= 4096 then ok = 0 end      -- (also keeps clear of the EASY lead-in marks)
+                    if q <= 6 and (TRK_CURVE[r] > 0.5 or TRK_CURVE[r] < -0.5 or TRK_BANK[r] > 0.15 or TRK_BANK[r] < -0.15) then ok = 0 end
+                end
+            end
+            if ok == 1 then
+                TRK_XWK[m] = 1; TRK_XWK[m + 1] = 1; TRK_XWK[m + 2] = 1
+                break
+            end
+        end
+    end
+end
+
 function Track.build_course6()
     -- MOO MEADOWS: an easy cruise through the pastures: gentle bends, rolling
     -- hills to crest, lazy esses between the cow fields.
@@ -642,6 +672,7 @@ function Track.load_step()
             TRK_RX[i]    = 0
             TRK_PROP[i]  = 0
             TRK_FNC[i]   = 0
+            TRK_XWK[i]   = 0
         end
         TRK_PI = e
         if e >= MAX_SEGS then TRK_PH = 2 end
@@ -681,6 +712,7 @@ function Track.load_step()
         else
             Track.build_course7()
         end
+        if c == 2 then Track.crosswalks() end
         -- speed-line ink per theme: pale tints on the dark skies and the deep
         -- teal reef, dark inks on the bright courses
         if c == 0 then
