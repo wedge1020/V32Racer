@@ -399,3 +399,9 @@ difficulties) and the draw-log preview only.
 - NEON SPIRE: a single dashed centre line instead of the two lane dividers (road set 2 only; still three
   lanes for the boost pads).  Baked in `tools/gen_road.py` (set 2 dashes) and `Road.m2_flush` (one centre
   `Road.arect` instead of two).  The road texture was regenerated.
+
+## v0.28b
+
+- The sun / planet / broken moon (`TH_SUN_*`) no longer stays fixed on screen: `Road.draw_background` now
+  slides it with the turns (`RD_SCROLL`, a third of the backdrop's speed, wrapping at 1100 px like the
+  drifters), so it comes round again after a curve or spiral.  Applies to every course with a sun.

@@ -304,8 +304,12 @@ function Road.draw_background()
         ioports.gpu.scaleX = TH_SUN_S
         ioports.gpu.scaleY = TH_SUN_S
         ioports.gpu.angle = -rs * RD_ROLL
-        ioports.gpu.x = HALF_W + TH_SUN_U * cosR + sv * sinR
-        ioports.gpu.y = RD_PV - TH_SUN_U * sinR + sv * cosR
+        -- it sits far behind the backdrop: it slides with the turns at a third of its speed and
+        -- comes round again from the other side
+        local su = TH_SUN_U - RD_SCROLL * 0.35 + 550
+        su = su - 1100 * math.floor(su / 1100) - 550
+        ioports.gpu.x = HALF_W + su * cosR + sv * sinR
+        ioports.gpu.y = RD_PV - su * sinR + sv * cosR
         ioports.gpu.multiply = 0xFFFFFFFF
         ioports.gpu.draw("rotozoom")
     end
