@@ -52,6 +52,7 @@ TH_DR_VA    = 1.0      -- speed multiplier of the two drifting-sprite types
 TH_DR_VB    = 1.0
 TH_DR_BOB   = 0        -- vertical bob, pixels
 TH_DR_MUL   = 0xFFFFFFFF
+TRK_FNC = {}                 -- MOO MEADOWS: 1 where the road edge is fenced (Road.fenceline)
 TRK_XING = {}; TRK_XN = 0   -- MOO MEADOWS cow crossings: segment of each fence gap
 TRK_OV0 = -1; TRK_OV1 = -1   -- STAR FRONT: segments over which the spiral's upper turn hangs overhead
 TRK_HASRX   = false    -- the course has at least one barrel roll
@@ -109,6 +110,7 @@ function Track.init()
         TRK_BANK[i]  = 0
         TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
+        TRK_FNC[i]   = 0
     end
     for k = 1, PROP_COUNT do
         PROP_OFF[k] = 1.30 + (PROP_K[k] * REGION_W[PROP_REGION[k]]) * 0.5 / ROAD_HALF
@@ -455,7 +457,7 @@ end
 
 -- Scenery in stretches: a few dozen segments of cow pasture, then an orchard,
 -- then a farmyard with a barn or a windmill, and so on (pastures come twice as often).
--- MOO MEADOWS: both sides of the road are fenced (a post every 6th segment),
+-- MOO MEADOWS: both sides of the road are fenced (a white strip just off the edge and a post every 6th segment),
 -- except at the four cow crossings, where two panels are left out on each side.
 -- Pasture, orchard and farmyard scenery stands between the panels.
 function Track.decorate_meadow()
@@ -482,10 +484,19 @@ function Track.decorate_meadow()
         end
         left = left - 1
         local f = PROP_FENCE
-        if i % 6 ~= 0 then f = 0 end               -- a post every 6th segment (the rail runs post to post)
+        if i % 6 ~= 0 then f = 0 end               -- a post every 6th segment
         for k = 0, TRK_XN - 1 do
             local d = i - TRK_XING[k]
             if d >= -5 and d <= 5 then f = 0 end
+        end
+        -- the white strip along the edge, in every segment but the crossings' gaps
+        for j = i, i + 2 do
+            local fl = 1
+            for k = 0, TRK_XN - 1 do
+                local d = j - TRK_XING[k]
+                if d >= -6 and d <= 6 then fl = 0 end
+            end
+            if j < TRK_N then TRK_FNC[j] = fl end
         end
         TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + f * 64 + f
         -- 'cow crossing' signs, both sides, two of them (about 26 and 11 segments, i.e. ~5000 and ~2000 units) before each gap
@@ -515,6 +526,10 @@ function Track.build_course6()
     -- Layout, hills and pads: src/courses_gen.lua (tools/gen_courses.py).
     Track.layout_course6()
     Track.decorate_meadow()
+    -- everything but the fence stands well back from it
+    for k = 1, PROP_COUNT do
+        PROP_OFF[k] = PROP_OFF[k] + 0.50
+    end
     Track.signs()
     TH_BACKDROP = REGION_BG_COUNTRY; TH_WINDMILLS = 1; TH_SUN = 1; TH_VOID = 0; TH_STARS = 0
     TH_SUN_REG = REGION_SUN_DAY; TH_SUN_U = 170; TH_SUN_V = -60; TH_SUN_S = 0.62
@@ -642,6 +657,9 @@ function Track.load_step()
         TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
         TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
         TRK_HASRX = false; TRK_NB = 0
+        for k = 1, PROP_COUNT do
+            PROP_OFF[k] = 1.30 + (PROP_K[k] * REGION_W[PROP_REGION[k]]) * 0.5 / ROAD_HALF
+        end
         TRK_OV0 = -1; TRK_OV1 = -1; TRK_XN = 0
         TH_SL_R = 0; TH_SL_G = 0; TH_SL_B = 0; TH_SL_RB = 0; TH_SL_GB = 0; TH_SL_BB = 0
         if c == 0 then

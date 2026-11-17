@@ -354,9 +354,16 @@ difficulties) and the draw-log preview only.
 
 ## v0.25
 
-- MOO MEADOWS fences redesigned: the top rail is drawn like the road's white shoulder strip (a sheared
-  `Road.pgram` strip from post to post, converging on the horizon and following hills) with a thin
-  vertical post every 6th segment (`Road.fence_rail`).  Crossing gaps leave out two posts per side.
-- No more random fences out in the fields: the scenery between the posts is cows, calves, barns,
-  hay bales and sunflowers (denser than before).  The old billboard FENCE sprite is no longer used.
-- Cost on MOO MEADOWS: ~300 draws average (was ~240), Lua ops ~42k (was ~38k), worst GPU 5.9 of 9.
+- MOO MEADOWS fences: two white rails (top at post height, one half way down; HIGH quality only has the
+  lower one) run just off the edge of the road on both sides (`Road.fenceline`, one thin rotated
+  rectangle per rail and side per road stretch, so it follows banks, bends and hills), with a thin
+  vertical post every 6th segment under them (`Road.fence_post`).  The four cow crossings leave a gap in
+  both (`TRK_FNC`, and two posts per side).  On MEDIUM/LOW quality the rails are skipped on stretches
+  under 40 px half-width.
+- No more random fences out in the fields: scenery is cows, calves, barns, hay bales and sunflowers.
+  The old billboard FENCE sprite is no longer used.
+- Cost on MOO MEADOWS (HIGH): ~310 draws average (was ~240), Lua ops ~44k (was ~38k), worst GPU 5.9 of 9.
+  The limit that matters is the CPU (Lua ops), not the GPU.
+- v0.25b: the two rails are further apart (top at 0.19, lower at 0.07 of the half-width) and every other
+  roadside object on MOO MEADOWS stands 0.5 half-widths further back, clear of the fence
+  (`PROP_OFF` is now reset on every course load).

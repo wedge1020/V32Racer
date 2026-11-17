@@ -1466,42 +1466,91 @@ end
 
 -- Roadside props standing at edge idx (a separate function so the far road,
 -- with no gantry or rival at the edge, can call it directly).
--- MOO MEADOWS fences run alongside the road.  The top rail is drawn like the road's
--- white shoulder strip: a sheared strip (Road.pgram) from the previous (farther)
--- panel's post top to this one's, so it converges on the horizon with the road and
--- follows hills; a thin vertical post stands at each panel.  FN_* hold the previous
--- panel of the left (0) and right (1) side (props are visited far to near).
-FN_I = {}; FN_X = {}; FN_Y = {}; FN_W = {}
-FN_I[0] = -99; FN_I[1] = -99
-function Road.fence_rail(side, idx, px0, py0, wN)
-    local h = 0.15 * wN                              -- fence height on screen
-    local tx = px0 - h * RD_PS                       -- top of the post
-    local ty = py0 - h * RD_PC
-    if wN > 5 and px0 > -60 and px0 < SCREEN_W + 60 then
-        local pw = wN * 0.05
-        if pw < 1.5 then pw = 1.5 end
-        ioports.gpu.region = REGION_SOLID
-        ioports.gpu.multiply = rgba(242, 236, 224)
-        ioports.gpu.scaleX = pw * 0.125
-        ioports.gpu.scaleY = h * 0.125
-        ioports.gpu.angle = -ROT_SIGN * RD_ROLL
-        ioports.gpu.x = (px0 + tx) * 0.5
-        ioports.gpu.y = (py0 + ty) * 0.5
-        ioports.gpu.draw("rotozoom")
+-- MOO MEADOWS fences.  A second white shoulder strip runs just off the edge of the
+-- road (Road.fenceline, drawn per stretch like a boost pad so it follows banks,
+-- bends and hills exactly like the road), and a thin vertical post stands in it
+-- every 6th segment (Road.fence_post, from Road.props).
+function Road.fenceline(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN)
+    if vN > RD_YLIM then
+        if vN - vF < 0.5 then return end
+        local t = (RD_YLIM - vF) / (vN - vF)
+        if t <= 0 then return end
+        cxN = cxF + (cxN - cxF) * t
+        cyN = cyF + (cyN - cyF) * t
+        wN = wF + (wN - wF) * t
+        aN = aF + (aN - aF) * t
     end
-    if FN_I[side] == (idx + 6) % TRK_N then
-        local fx = FN_X[side]
-        if tx > -90 or fx > -90 then
-            if tx < SCREEN_W + 90 or fx < SCREEN_W + 90 then
-                local rw = wN * 0.09
-                if rw < 1.5 then rw = 1.5 end
-                ioports.gpu.multiply = rgba(250, 246, 236)
-                Road.pgram(fx, FN_Y[side], tx, ty, -RD_ROLL, rw)
-            end
+    ioports.gpu.multiply = rgba(250, 246, 236)
+    local ca = (aF + aN) * 0.5
+    local pw = 0.05 * (wF + wN)
+    local cf = math.cos(aF)
+    local sf = math.sin(aF)
+    local cn = math.cos(aN)
+    local sn = math.sin(aN)
+    local lF = 1.36 * wF
+    local lN = 1.36 * wN
+    -- the rails ride on the posts: the top one at post height, a lower one half way
+    -- down (HIGH quality only), raised along the outside world's up direction
+    local ups = RD_PS
+    local upc = RD_PC
+    local nr = 1
+    if RD_QUALITY == 0 then nr = 2 end
+    local hk = 0.19
+    -- (one thin rotated rectangle per rail and side: much cheaper than a sheared strip,
+    -- and at this thickness nobody can tell)
+    ioports.gpu.texture = TEX_MAIN
+    ioports.gpu.region = REGION_SOLID
+    local th = pw * 0.0625
+    ioports.gpu.scaleY = th
+    for k = 1, nr do
+        local hF = hk * wF
+        local hN = hk * wN
+        local fx = cxF - hF * ups
+        local fy = cyF - hF * upc
+        local nx = cxN - hN * ups
+        local ny = cyN - hN * upc
+        for side = -1, 1, 2 do
+            local ax = fx + side * lF * cf
+            local ay = fy + side * lF * sf
+            local dx = nx + side * lN * cn - ax
+            local dy = ny + side * lN * sn - ay
+            local len = math.sqrt(dx * dx + dy * dy) + 1
+            ioports.gpu.scaleX = len * 0.125
+            ioports.gpu.angle = ROT_SIGN * math.atan2(dy, dx)
+            ioports.gpu.x = ax + dx * 0.5
+            ioports.gpu.y = ay + dy * 0.5
+            ioports.gpu.draw("rotozoom")
+        end
+        hk = 0.07
+    end
+    ioports.gpu.multiply = 0xFFFFFFFF
+end
+
+function Road.fence_post(idx, uN, vN, wN, aN)
+    if wN < 5 then return end
+    local sv = vN - RD_PV
+    local cx = HALF_W + uN * RD_COS + sv * RD_SIN
+    local cy = RD_PV - uN * RD_SIN + sv * RD_COS
+    local ex = 1.36 * wN * math.cos(aN)
+    local ey = 1.36 * wN * math.sin(aN)
+    local h = 0.19 * wN
+    local pw = wN * 0.05
+    if pw < 1.5 then pw = 1.5 end
+    ioports.gpu.region = REGION_SOLID
+    ioports.gpu.multiply = rgba(238, 232, 220)
+    ioports.gpu.scaleX = pw * 0.125
+    ioports.gpu.scaleY = h * 0.125
+    ioports.gpu.angle = -ROT_SIGN * RD_ROLL
+    for side = -1, 1, 2 do
+        local gx = cx + side * ex
+        local gy = cy + side * ey
+        if gx > -40 and gx < SCREEN_W + 40 then
+            ioports.gpu.x = gx - 0.5 * h * RD_PS
+            ioports.gpu.y = gy - 0.5 * h * RD_PC
+            ioports.gpu.draw("rotozoom")
         end
     end
     ioports.gpu.multiply = 0xFFFFFFFF
-    FN_I[side] = idx; FN_X[side] = tx; FN_Y[side] = ty
 end
 
 function Road.props(idx, uN, vN, wN, aN, pk)
@@ -1553,8 +1602,7 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local px0 = lx + off * pc
             local sc = PROP_K[pl] * wN / ROAD_HALF
             if pl == PROP_FENCE then
-                Road.fence_rail(0, idx, px0, ly - off * ps, wN)
-                ioports.gpu.angle = -rs * roll
+                -- (the post is drawn once for both sides, below)
             elseif px0 > -90 - 0.5 * RD_PROP_W[pl] * sc then
                 ioports.gpu.region = PROP_REGION[pl]
                 ioports.gpu.scaleX = sc
@@ -1569,7 +1617,7 @@ function Road.props(idx, uN, vN, wN, aN, pk)
             local px0 = bx + off * pc
             local sc = PROP_K[pr] * wN / ROAD_HALF
             if pr == PROP_FENCE then
-                Road.fence_rail(1, idx, px0, by - off * ps, wN)
+                Road.fence_post(idx, uN, vN, wN, aN)
                 ioports.gpu.angle = -rs * roll
             elseif px0 < SCREEN_W + 90 + 0.5 * RD_PROP_W[pr] * sc then
                 ioports.gpu.region = PROP_REGION[pr]
@@ -1764,7 +1812,6 @@ function Road.render(pos, px, roll)
     local rs     = ROT_SIGN
     RD_ROLL = roll
     RD_PV   = CAR_Y
-    FN_I[0] = -99; FN_I[1] = -99
     RD_SIN  = sinR
     RD_COS  = cosR
     RD_MPH  = system.frames() // 6
@@ -1997,6 +2044,9 @@ function Road.render(pos, px, roll)
                     local k0 = 0
                     if vN > ylim then k0 = math.floor((vN - ylim) * nb / hseg) end
                     Road.finish(cxF, cyF, wF, aF, cxN, cyN, wN, aN, nb, k0, idx)
+                end
+                if TRK_FNC[idx] == 1 and wN > 4 and (RD_QUALITY == 0 or wN > 40) then
+                    Road.fenceline(cxF, cyF, wF, aF, vF, cxN, cyN, wN, aN, vN)
                 end
                 if flag > 0 and wN > 5 then
                     if flag < 4 then
