@@ -26,6 +26,9 @@ GM_STATE    = 0
 GM_TIMER    = 0           -- frames spent in the current state
 GM_SEL      = 0           -- course highlighted on the select screen (a course id, not a row)
 -- the select list runs by stated difficulty (EASY, MEDIUM, HARD, EXPERT), SUNSET COAST first:
+SEL_DIFF  = {}                -- course id -> difficulty word (0 EASY .. 3 EXPERT), as in the blurbs
+SEL_DIFF[0] = 0; SEL_DIFF[1] = 1; SEL_DIFF[2] = 2; SEL_DIFF[3] = 3
+SEL_DIFF[4] = 1; SEL_DIFF[5] = 2; SEL_DIFF[6] = 0; SEL_DIFF[7] = 3
 SEL_ORDER = {}                -- row -> course id
 SEL_ROW   = {}                -- course id -> row
 SEL_ORDER[0] = 0; SEL_ORDER[1] = 6; SEL_ORDER[2] = 1; SEL_ORDER[3] = 4
@@ -81,7 +84,7 @@ GM_PAUSED   = 0
 GM_MENU     = 0           -- highlighted pause-menu row
 GM_SETFROM  = 0           -- 1 = the pause panel was opened from the title (SETTINGS)
 GM_TMENU    = 0           -- highlighted title-menu row
-GM_DEBUG    = 1           -- the CPU / GPU readout (toggled with Y)
+GM_DEBUG    = 0           -- the CPU / GPU readout (toggled with Y)
 GM_SLOW     = 0           -- frames in this window that took 2+ frames
 GM_HOT      = 0           -- frames in this window that left the GPU under 1.5 screens of budget
 GM_GOV      = 0
@@ -644,14 +647,32 @@ function Game.draw_select()
         else
             rectfill(SEL_X0, y, SEL_X1, y + SEL_BOX_H - 1, rgba(30, 18, 52, 190))
         end
+        -- text is tinted through the multiply colour (assigned right where rgba() is, per the usual rule)
+        ioports.gpu.multiply = rgba(130, 236, 255)             -- course name
         print(SEL_TXT_X, y + SEL_NAME_DY, COURSE_NAME[i])
-        print(SEL_TXT_X, y + SEL_DESC_DY, T(S_BLURB + i))
+        local d = SEL_DIFF[i]
+        local dw = T(S_DIFF + d)
+        if d == 0 then
+            ioports.gpu.multiply = rgba(110, 240, 130)         -- EASY
+        elseif d == 1 then
+            ioports.gpu.multiply = rgba(255, 224, 80)          -- MEDIUM
+        elseif d == 2 then
+            ioports.gpu.multiply = rgba(255, 150, 60)          -- HARD
+        else
+            ioports.gpu.multiply = rgba(255, 80, 120)          -- EXPERT
+        end
+        print(SEL_TXT_X, y + SEL_DESC_DY, dw)
+        ioports.gpu.multiply = rgba(196, 186, 226)             -- the description
+        print(SEL_TXT_X + #dw * 10 + 10, y + SEL_DESC_DY, T(S_BLURB + i))
+        ioports.gpu.multiply = rgba(160, 150, 190)             -- BEST label
         print(SEL_BEST_X, y + SEL_NAME_DY, bl)
+        ioports.gpu.multiply = rgba(255, 236, 160)             -- record time
         if GM_BEST[i] > 0 then
             Hud.time(bx, y + SEL_NAME_DY, GM_BEST[i])
         else
             print(bx, y + SEL_NAME_DY, "-:--.--")
         end
+        ioports.gpu.multiply = 0xFFFFFFFF
     end
     Hud.center(HALF_W, SEL_HELP_Y, T(S_SEL_HELP))
 end

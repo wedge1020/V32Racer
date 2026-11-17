@@ -405,3 +405,16 @@ difficulties) and the draw-log preview only.
 - The sun / planet / broken moon (`TH_SUN_*`) no longer stays fixed on screen: `Road.draw_background` now
   slides it with the turns (`RD_SCROLL`, a third of the backdrop's speed, wrapping at 1100 px like the
   drifters), so it comes round again after a curve or spiral.  Applies to every course with a sun.
+
+## v0.29
+
+- Track select: the course name is cyan, the difficulty word is colour-coded (EASY green, MEDIUM yellow,
+  HARD orange, EXPERT red), the description is lavender, the BEST label dim and the record time pale gold.
+  The blurbs in `src/lang.lua` no longer start with the difficulty word; `Game.draw_select` draws
+  `T(S_DIFF + SEL_DIFF[course])` in its colour and the blurb after it (text is tinted through
+  `ioports.gpu.multiply`, which `print()` leaves alone).
+- The CPU / GPU readout is off by default (`GM_DEBUG = 0`); Y still toggles it.
+- Logo: the streak lines are now bold cyan / fuchsia wedges whose tips point at each other near the
+  middle and widen out to the sprite's edges; the white line behind the letters is gone.  The LOGO sprite
+  is now 640 px wide (was 560) so the lines reach the screen edges.  `tools/gen_sprites.py`:
+  `LOGO_STREAKS` ("bold" default, "faint" = the old look, "off"); the sprites were regenerated.

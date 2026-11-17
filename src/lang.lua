@@ -88,30 +88,30 @@ S_SEL_HELP  = Lang.def("UP/DOWN COURSE  A START  B BACK", "ARRIBA/ABAJO CIRCUITO
 S_BEST      = Lang.def("BEST", "MEJOR", "RECORD")        -- best race time on the select list
 
 -- course blurbs (S_BLURB + course); the courses' names stay as they are
-S_BLURB     = Lang.def("EASY  - gentle banked curves",
-                       "F\xE1cil - curvas suaves con peralte",
-                       "Facile - doux virages inclin\xE9s")
-Lang.def("MEDIUM - hills and long banks",
-         "Medio - colinas y largos peraltes",
-         "Moyen - collines et longs virages inclin\xE9s")
-Lang.def("HARD  - steep banks, tight turns",
-         "Dif\xEDcil - peraltes fuertes y curvas cerradas",
-         "Difficile - fortes inclinaisons, virages serr\xE9s")
-Lang.def("EXPERT - the road rolls, even on the straights",
-         "Experto - la pista se retuerce, incluso en las rectas",
-         "Expert - la route se tord, m\xEAme en ligne droite")
-Lang.def("MEDIUM - underwater swells and sweeping bends",
-         "Medio - oleaje submarino y amplias curvas",
-         "Moyen - houle sous-marine et grandes courbes")
-Lang.def("HARD  - deep space, barrel rolls",
-         "Dif\xEDcil - espacio profundo, giros de barril",
-         "Difficile - espace profond, tonneaux")
-Lang.def("EASY  - cows, hay and gentle hills",
-         "F\xE1cil - vacas, heno y colinas suaves",
-         "Facile - vaches, foin et douces collines")
-Lang.def("EXPERT - a space battle and a spiral dive",
-         "Experto - batalla espacial y picado en espiral",
-         "Expert - bataille spatiale et piqu\xE9 en spirale")
+S_BLURB     = Lang.def("- gentle banked curves",
+                       "- curvas suaves con peralte",
+                       "- doux virages inclin\xE9s")
+Lang.def("- hills and long banks",
+         "- colinas y largos peraltes",
+         "- collines et longs virages inclin\xE9s")
+Lang.def("- steep banks, tight turns",
+         "- peraltes fuertes y curvas cerradas",
+         "- fortes inclinaisons, virages serr\xE9s")
+Lang.def("- the road rolls, even on the straights",
+         "- la pista se retuerce, incluso en las rectas",
+         "- la route se tord, m\xEAme en ligne droite")
+Lang.def("- underwater swells and sweeping bends",
+         "- oleaje submarino y amplias curvas",
+         "- houle sous-marine et grandes courbes")
+Lang.def("- deep space, barrel rolls",
+         "- espacio profundo, giros de barril",
+         "- espace profond, tonneaux")
+Lang.def("- cows, hay and gentle hills",
+         "- vacas, heno y colinas suaves",
+         "- vaches, foin et douces collines")
+Lang.def("- a space battle and a spiral dive",
+         "- batalla espacial y picado en espiral",
+         "- bataille spatiale et piqu\xE9 en spirale")
 
 -- ---------------------------------------------------------------------------
 -- Race HUD

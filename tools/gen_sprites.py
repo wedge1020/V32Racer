@@ -486,6 +486,7 @@ def d_cowsign(w, h):
     c.line([(cx - 12, 28), (cx - 17, 36)], K, 2)           # tail
     return c.finish()
 
+LOGO_STREAKS = "bold"    # "off" / "bold" / "faint"
 def d_logo(w, h):
     f_ = font(78)
     txt = "V32Racer"
@@ -495,11 +496,23 @@ def d_logo(w, h):
     tx = (w - (bb[2] - bb[0])) / 2 - bb[0]; ty = (h - (bb[3] - bb[1])) / 2 - bb[1] - 2
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    for k in range(7):                                   # speed streaks behind the letters
-        yy = 14 + k * 14
-        d.rectangle([4, yy, 80 + (k % 3) * 30, yy + 2], fill=(130, 220, 255, 200))
-        d.rectangle([w - 80 - (k % 3) * 30, yy + 6, w - 4, yy + 8], fill=(255, 150, 200, 200))
-    d.line([(tx + 10, ty + 16), (tx + (bb[2] - bb[0]) - 20, ty + 16)], fill=(255, 255, 255, 190), width=3)   # behind the letters
+    if LOGO_STREAKS == "bold":                           # cyan / fuchsia streaks: wedges whose tips point at each
+        for k in range(7):                               # other near the middle, widening out to the sprite's edges
+            yy = 12 + k * 14
+            tip = 120 + (k % 3) * 22                     # cyan tip (x), pointing right
+            for x in range(0, w):
+                hh = min(6, 1 + (tip - x) // 7) if x < tip else 0     # thickness grows towards the edge
+                if hh > 0: d.rectangle([x, yy + 2 - hh // 2, x, yy + 2 - hh // 2 + hh - 1], fill=(140, 235, 255, 255))
+            tip2 = w - 120 - ((k + 1) % 3) * 22          # fuchsia tip (x), pointing left
+            for x in range(tip2, w):
+                hh = min(6, 1 + (x - tip2) // 7)
+                if hh > 0: d.rectangle([x, yy + 7 - hh // 2, x, yy + 7 - hh // 2 + hh - 1], fill=(255, 130, 200, 255))
+    elif LOGO_STREAKS == "faint":                        # (the old look)
+        for k in range(7):
+            yy = 14 + k * 14
+            d.rectangle([4, yy, 80 + (k % 3) * 30, yy + 2], fill=(130, 220, 255, 200))
+            d.rectangle([w - 80 - (k % 3) * 30, yy + 6, w - 4, yy + 8], fill=(255, 150, 200, 200))
+        d.line([(tx + 10, ty + 16), (tx + (bb[2] - bb[0]) - 20, ty + 16)], fill=(255, 255, 255, 190), width=3)
     d.text((tx + 5, ty + 6), txt, font=f_, fill=INK + (255,), stroke_width=sw, stroke_fill=INK + (255,))
     d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=sw, stroke_fill=INK + (255,))
     d.text((tx, ty), txt, font=f_, fill=(255, 255, 255), stroke_width=3, stroke_fill=(255, 255, 255))
@@ -1373,7 +1386,7 @@ ITEMS = [
     ("CHEVRON_R",      64,   72,  32,          70,          d_chevron(1)),
     ("BILLBOARD",      160,  96,  80,          94,          anime(d_billboard, 2, 6)),
     # big text
-    ("LOGO",           560,  110, 280,         55,          d_logo),
+    ("LOGO",           640,  110, 320,         55,          d_logo),
     ("BIG_3",          96,   110, 48,          55,          d_text("3", 96, (255, 90, 70))),
     ("BIG_2",          96,   110, 48,          55,          d_text("2", 96, (255, 190, 60))),
     ("BIG_1",          96,   110, 48,          55,          d_text("1", 96, (120, 255, 120))),

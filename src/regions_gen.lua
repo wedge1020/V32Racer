@@ -125,7 +125,7 @@ REGION_W[17] = 96; REGION_H[17] = 96
 REGION_W[18] = 64; REGION_H[18] = 72
 REGION_W[19] = 64; REGION_H[19] = 72
 REGION_W[20] = 160; REGION_H[20] = 96
-REGION_W[21] = 560; REGION_H[21] = 110
+REGION_W[21] = 640; REGION_H[21] = 110
 REGION_W[22] = 96; REGION_H[22] = 110
 REGION_W[23] = 96; REGION_H[23] = 110
 REGION_W[24] = 96; REGION_H[24] = 110
@@ -264,17 +264,17 @@ REGION_SY[57] = 420
 REGION_SY[58] = 308
 REGION_SY[59] = 308
 REGION_SY[60] = 632
-REGION_SY[61] = 472
+REGION_SY[61] = 496
 REGION_SY[62] = 130
 REGION_SY[63] = 130
 REGION_SY[64] = 144
-REGION_SY[65] = 204
-REGION_SY[66] = 406
+REGION_SY[65] = 114
+REGION_SY[66] = 114
 REGION_SY[67] = 406
 REGION_SY[68] = 470
 REGION_SY[69] = 114
 REGION_SY[70] = 130
-REGION_SY[71] = 114
+REGION_SY[71] = 406
 REGION_SY[100] = 0
 REGION_SY[101] = 0
 REGION_SY[102] = 66
@@ -323,11 +323,11 @@ function Regions.define_all(tex, texb)
     Regions.define(tex, 18, 156, 420, 219, 491, 32, 70)  -- CHEVRON_L
     Regions.define(tex, 19, 222, 420, 285, 491, 32, 70)  -- CHEVRON_R
     Regions.define(tex, 20, 294, 308, 453, 403, 80, 94)  -- BILLBOARD
-    Regions.define(tex, 21, 158, 194, 717, 303, 280, 55)  -- LOGO
+    Regions.define(tex, 21, 158, 194, 797, 303, 320, 55)  -- LOGO
     Regions.define(tex, 22, 0, 308, 95, 417, 48, 55)  -- BIG_3
     Regions.define(tex, 23, 98, 308, 193, 417, 48, 55)  -- BIG_2
     Regions.define(tex, 24, 196, 308, 291, 417, 48, 55)  -- BIG_1
-    Regions.define(tex, 25, 720, 194, 939, 303, 110, 55)  -- BIG_GO
+    Regions.define(tex, 25, 800, 194, 1019, 303, 110, 55)  -- BIG_GO
     Regions.define(tex, 26, 900, 612, 963, 619, 0, 0)  -- BAR_SPEED
     Regions.define(tex, 27, 0, 622, 63, 629, 0, 0)  -- BAR_BOOST
     Regions.define(tex, 28, 0, 552, 447, 559, 224, 4)  -- ROAD_0_0
@@ -363,17 +363,17 @@ function Regions.define_all(tex, texb)
     Regions.define(tex, 58, 930, 308, 985, 403, 28, 94)  -- SUNFLOWER
     Regions.define(tex, 59, 750, 308, 845, 403, 48, 48)  -- SAILS
     Regions.define(tex, 60, 0, 632, 1023, 727, 0, 96)  -- BG_FRONT
-    Regions.define(tex, 61, 860, 472, 1019, 519, 80, 27)  -- CRUISER
+    Regions.define(tex, 61, 860, 496, 1019, 543, 80, 27)  -- CRUISER
     Regions.define(tex, 62, 442, 130, 617, 185, 88, 29)  -- DREAD
     Regions.define(tex, 63, 678, 130, 773, 141, 0, 6)  -- BEAM_A
     Regions.define(tex, 64, 678, 144, 773, 155, 0, 6)  -- BEAM_E
-    Regions.define(tex, 65, 942, 204, 1005, 267, 32, 32)  -- EXPL0
-    Regions.define(tex, 66, 892, 406, 955, 469, 32, 32)  -- EXPL1
-    Regions.define(tex, 67, 958, 406, 1021, 469, 32, 32)  -- EXPL2
+    Regions.define(tex, 65, 894, 114, 957, 177, 32, 32)  -- EXPL0
+    Regions.define(tex, 66, 960, 114, 1023, 177, 32, 32)  -- EXPL1
+    Regions.define(tex, 67, 950, 406, 1013, 469, 32, 32)  -- EXPL2
     Regions.define(tex, 68, 794, 470, 857, 533, 32, 32)  -- EXPL3
     Regions.define(tex, 69, 780, 114, 891, 185, 56, 60)  -- WRECK
     Regions.define(tex, 70, 620, 130, 675, 185, 28, 50)  -- MINE
-    Regions.define(tex, 71, 942, 114, 997, 201, 28, 86)  -- COWSIGN
+    Regions.define(tex, 71, 892, 406, 947, 493, 28, 86)  -- COWSIGN
     Regions.define(texb, 100, 258, 0, 417, 159, 80, 80)  -- SUN
     Regions.define(texb, 101, 0, 0, 255, 255, 128, 128)  -- PLANET
     Regions.define(texb, 102, 786, 66, 913, 121, 64, 28)  -- CLOUD_A
