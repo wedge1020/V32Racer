@@ -52,6 +52,7 @@ TH_DR_VA    = 1.0      -- speed multiplier of the two drifting-sprite types
 TH_DR_VB    = 1.0
 TH_DR_BOB   = 0        -- vertical bob, pixels
 TH_DR_MUL   = 0xFFFFFFFF
+TRK_XING = {}; TRK_XN = 0   -- MOO MEADOWS cow crossings: segment of each fence gap
 TRK_OV0 = -1; TRK_OV1 = -1   -- STAR FRONT: segments over which the spiral's upper turn hangs overhead
 TRK_HASRX   = false    -- the course has at least one barrel roll
 TRK_NB      = 0        -- number of barrel rolls
@@ -453,7 +454,23 @@ end
 
 -- Scenery in stretches: a few dozen segments of cow pasture, then an orchard,
 -- then a farmyard with a barn or a windmill, and so on (pastures come twice as often).
+-- MOO MEADOWS: both sides of the road are fenced (a panel every 3rd segment),
+-- except at the four cow crossings, where three panels are left out on each side.
+-- Pasture, orchard and farmyard scenery stands between the panels.
 function Track.decorate_meadow()
+    -- the crossing spots: near these fractions of the lap, on a gentle straight
+    for k = 0, 3 do
+        local seg = math.floor(TRK_N * (0.21 + k * 0.23))
+        for j = 0, 80 do
+            local m = (seg + j) % TRK_N
+            if TRK_CURVE[m] < 1.0 and TRK_CURVE[m] > -1.0 and TRK_PROP[m] < 4096 then
+                seg = m
+                break
+            end
+        end
+        TRK_XING[k] = seg
+    end
+    TRK_XN = 4
     local zone = 0
     local left = 0
     for i = 6, TRK_N - 1, 3 do
@@ -463,13 +480,22 @@ function Track.decorate_meadow()
             left = 10 + math.floor(Track.rnd() * 14)
         end
         left = left - 1
-        local dens = 0.62
-        if zone == 1 then dens = 0.50 end
+        local f = PROP_FENCE
+        for k = 0, TRK_XN - 1 do
+            local d = i - TRK_XING[k]
+            if d >= -4 and d <= 4 then f = 0 end
+        end
+        TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + f * 64 + f
+        -- scenery in between
+        local dens = 0.55
+        if zone == 1 then dens = 0.45 end
         local l = 0
         local r = 0
         if Track.rnd() < dens then l = Track.meadow_pick(zone) end
         if Track.rnd() < dens then r = Track.meadow_pick(zone) end
-        TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + l * 64 + r
+        if l == PROP_FENCE then l = 0 end
+        if r == PROP_FENCE then r = 0 end
+        TRK_PROP[i + 1] = math.floor(TRK_PROP[i + 1] / 4096) * 4096 + l * 64 + r
     end
 end
 
@@ -606,7 +632,7 @@ function Track.load_step()
         TH_DR_N = 0; TH_DR_A = REGION_CLOUD_A; TH_DR_B = REGION_CLOUD_B; TH_DR_SC = 1.0
         TH_DR_VA = 1.0; TH_DR_VB = 1.5; TH_DR_BOB = 0; TH_DR_MUL = 0xFFFFFFFF
         TRK_HASRX = false; TRK_NB = 0
-        TRK_OV0 = -1; TRK_OV1 = -1
+        TRK_OV0 = -1; TRK_OV1 = -1; TRK_XN = 0
         TH_SL_R = 0; TH_SL_G = 0; TH_SL_B = 0; TH_SL_RB = 0; TH_SL_GB = 0; TH_SL_BB = 0
         if c == 0 then
             Track.build_course0()

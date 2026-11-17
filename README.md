@@ -336,3 +336,12 @@ difficulties) and the draw-log preview only.
 - Title menu: START now confirms the highlighted row like A (it used to jump to course select from
   any row, which made SETTINGS look broken).
 - Course select: the difficulty name and pips are gone from the title bar.
+
+## v0.23
+
+- MOO MEADOWS is fenced along both sides (a panel every 3rd segment), with scenery between the panels.
+  Four cow crossings per lap (near 21/44/67/90% of the lap, on a gentle straight) leave three panels
+  out on each side.
+- Cows now use those crossings: about two in three have one, which appears beyond the fence on one side
+  ~2 s before you arrive and plods across the road (`COW_WALK`).  Hit it and you stop dead, as before;
+  it then slides on away from you.  Cost: ~240 draws average on this course (was ~195), worst GPU 6.1.

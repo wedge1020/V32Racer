@@ -132,7 +132,7 @@ function Rivals.reset(course)
     if course == 6 then COW_ACT = 1 end
     COW_ON = 0; COW_HIT = 0
     COW_SEED = 12345
-    COW_NEXT = TRK_LEN * 0.30         -- first cow well into lap 1 (past the start grid and lead-in)
+    COW_XI = 0
 end
 
 -- Tiny deterministic LCG, 0..1.
@@ -146,7 +146,7 @@ end
 function Rivals.cow_spot_ok(z)
     local L = TRK_LEN
     local lp = z % L
-    if lp < L * 0.12 or lp > L * 0.88 then return 0 end
+    if lp < L * 0.05 or lp > L * 0.97 then return 0 end
     if z > RACE_LAPS * L - L * 0.15 then return 0 end
     local seg = math.floor(lp / SEG_LEN)
     for d = -12, 12, 2 do
@@ -156,27 +156,39 @@ function Rivals.cow_spot_ok(z)
     return 1
 end
 
--- Spawn, slide, hit-test and retire the cow.  Called by Rivals.update while racing.
+-- Cows cross the road at the fence gaps (TRK_XING).  A cow is spawned beyond the
+-- fence on one side, a couple of seconds before the player gets there, and plods
+-- across the road at COW_WALK.  Hitting it stops the player dead; the cow then
+-- slides on, away from the player.  About two crossings in three have a cow.
+COW_XI   = 0           -- index of the next crossing to consider (counts on across laps)
+COW_WALK = 0.0075      -- plodding speed across the road (half-road units per frame)
 function Rivals.cow_update(dt, pz)
     if COW_ON == 0 then
-        if pz >= COW_NEXT and PL_FINISHED == 0 then
-            local z = pz + 6400
-            if Rivals.cow_spot_ok(z) == 1 then
+        if TRK_XN == 0 or PL_FINISHED == 1 then return end
+        local L = TRK_LEN
+        local lap = COW_XI // TRK_XN
+        local k = COW_XI % TRK_XN
+        local zc = lap * L + TRK_XING[k] * SEG_LEN + 100
+        if zc < pz - 2000 then
+            COW_XI = COW_XI + 1
+        elseif zc - pz < 38000 then
+            COW_XI = COW_XI + 1
+            if Rivals.cow_rand() < 0.67 and zc < RACE_LAPS * L - L * 0.15 and Rivals.cow_spot_ok(zc) == 1 then
                 COW_ON = 1; COW_HIT = 0
-                COW_Z = z
-                COW_X = (Rivals.cow_rand() - 0.5) * 0.9
-                if COW_X < 0 then COW_DIR = -1 else COW_DIR = 1 end
-            else
-                COW_NEXT = pz + 400
+                COW_Z = zc
+                if Rivals.cow_rand() < 0.5 then COW_X = -1.6; COW_DIR = 1 else COW_X = 1.6; COW_DIR = -1 end
             end
         end
         return
     end
-    if COW_HIT == 1 then COW_X = COW_X + COW_DIR * COW_SLIDE * dt end
+    if COW_HIT == 1 then
+        COW_X = COW_X + COW_DIR * COW_SLIDE * dt
+    else
+        COW_X = COW_X + COW_DIR * COW_WALK * dt
+    end
     local dz = COW_Z - pz
-    if dz < -1800 or COW_X > 1.45 or COW_X < -1.45 or PL_FINISHED == 1 then
+    if dz < -1800 or COW_X > 1.7 or COW_X < -1.7 or PL_FINISHED == 1 then
         COW_ON = 0
-        COW_NEXT = pz + TRK_LEN * (0.22 + Rivals.cow_rand() * 0.2)     -- two or three a lap at most
         return
     end
     if COW_HIT == 0 and PL_CRASH <= 0 and dz < COW_HZ + PL_V * dt and dz > -COW_HZ then
