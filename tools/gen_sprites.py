@@ -469,6 +469,23 @@ def d_warn(w, h):
     c.poly([(ex, ey - 5), (ex + 6, ey + 3), (ex - 5, ey + 3)], (60, 30, 80))
     return c.finish()
 
+def d_cowsign(w, h):
+    """Yellow diamond 'cow crossing' warning sign on a post, a black cow on it."""
+    c = Canvas(w, h)
+    cx = w / 2.0
+    c.rect(cx - 3, 60, cx + 3, h, (90, 90, 110))
+    c.poly([(cx, 1), (w - 2, 31), (cx, 61), (2, 31)], (255, 214, 60))
+    c.poly([(cx, 7), (w - 8, 31), (cx, 55), (8, 31)], (255, 240, 130))
+    K = (34, 26, 44)
+    c.ell(cx - 12, 24, cx + 9, 36, K)                      # body
+    c.ell(cx + 5, 20, cx + 15, 30, K)                      # head
+    c.poly([(cx + 7, 21), (cx + 5, 16), (cx + 9, 20)], K)  # horn
+    c.poly([(cx + 13, 21), (cx + 16, 16), (cx + 14, 22)], K)
+    for lx in (cx - 10, cx - 5, cx + 1, cx + 6):           # legs
+        c.rect(lx, 33, lx + 3, 44, K)
+    c.line([(cx - 12, 28), (cx - 17, 36)], K, 2)           # tail
+    return c.finish()
+
 def d_logo(w, h):
     f_ = font(78)
     txt = "V32Racer"
@@ -1414,6 +1431,8 @@ ITEMS += [
     ("EXPL3",         64,   64,  32,          32,          d_expl(3)),
     ("WRECK",         112,  72,  56,          60,          anime(d_wreck, 2, 5)),
     ("MINE",          56,   56,  28,          50,          anime(d_mine, 2, 5)),
+    # MOO MEADOWS: the 'cow crossing' warning sign
+    ("COWSIGN",       56,   88,  28,          86,          anime(d_cowsign, 2, 6)),
 ]
 
 # Second sheet (assets/V32Racer_bg.png): everything drawn only by the
@@ -1463,7 +1482,7 @@ PROPS = [
     ("CHEVRON_L", 520, 0.0), ("CHEVRON_R", 520, 0.0), ("BILLBOARD", 1100, 0.0),
     ("COW_A", 480, 0.0), ("COW_B", 480, 0.0), ("COW_B", 320, 0.0, "CALF"), ("BARN", 900, 0.0),
     ("WINDMILL", 520, 0.0), ("HAYBALE", 340, 0.0), ("FENCE", 640, 0.0), ("SUNFLOWER", 300, 0.0),
-    ("WRECK", 900, 0.0), ("MINE", 340, 0.0),
+    ("WRECK", 900, 0.0), ("MINE", 340, 0.0), ("COWSIGN", 380, 0.0),
 ]
 
 def pack(items):

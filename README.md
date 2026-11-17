@@ -345,3 +345,9 @@ difficulties) and the draw-log preview only.
 - Cows now use those crossings: about two in three have one, which appears beyond the fence on one side
   ~2 s before you arrive and plods across the road (`COW_WALK`).  Hit it and you stop dead, as before;
   it then slides on away from you.  Cost: ~240 draws average on this course (was ~195), worst GPU 6.1.
+
+## v0.24
+
+- MOO MEADOWS: yellow diamond "cow crossing" warning signs (new sprite COWSIGN, PROP_COWSIGN) on both
+  sides, two before each crossing (about 26 and 11 segments ahead of the gap).  The sprite sheet was
+  regenerated (`python3 tools/gen_sprites.py`); region ids are unchanged apart from the appended one.

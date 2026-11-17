@@ -119,6 +119,7 @@ function Track.init()
     PROP_JS[PROP_COW_A] = 0.60; PROP_JS[PROP_COW_B] = 0.60; PROP_JS[PROP_CALF] = 0.60
     PROP_JS[PROP_HAYBALE] = 0.45; PROP_JS[PROP_SUNFLOWER] = 0.40
     PROP_JS[PROP_BARN] = 0.40; PROP_JS[PROP_WINDMILL] = 0.40
+    PROP_JS[PROP_COWSIGN] = 0.0
 end
 
 function Track.reset()
@@ -486,6 +487,14 @@ function Track.decorate_meadow()
             if d >= -4 and d <= 4 then f = 0 end
         end
         TRK_PROP[i] = math.floor(TRK_PROP[i] / 4096) * 4096 + f * 64 + f
+        -- 'cow crossing' signs, both sides, two of them (about 26 and 11 segments, i.e. ~5000 and ~2000 units) before each gap
+        -- (they stand in the otherwise unused i + 2 slot)
+        for k = 0, TRK_XN - 1 do
+            local d = TRK_XING[k] - (i + 2)
+            if (d >= 25 and d <= 27) or (d >= 10 and d <= 12) then
+                TRK_PROP[i + 2] = math.floor(TRK_PROP[i + 2] / 4096) * 4096 + PROP_COWSIGN * 64 + PROP_COWSIGN
+            end
+        end
         -- scenery in between
         local dens = 0.55
         if zone == 1 then dens = 0.45 end
