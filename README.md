@@ -375,3 +375,5 @@ difficulties) and the draw-log preview only.
   Course ids, saves and music are unchanged (`SEL_ORDER` / `SEL_ROW` in game.lua map rows to courses).
 - Settings (title and pause): RESET RECORDS wipes every best time on all four difficulties; press A
   once to be asked, again to clear (moving off the row cancels).  QUIT TO MENU moved down a row.
+- v0.26b: fix - the fence strips (`TRK_FNC`) were never cleared when another course loaded, so after MOO
+  MEADOWS every course showed rails; they are now cleared on every load.

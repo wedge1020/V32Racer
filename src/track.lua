@@ -131,6 +131,7 @@ function Track.reset()
         TRK_BANK[i]  = 0
         TRK_RX[i]    = 0
         TRK_PROP[i]  = 0
+        TRK_FNC[i]   = 0
     end
     TRK_N = 0
     TRK_Y = 0
@@ -640,6 +641,7 @@ function Track.load_step()
             TRK_BANK[i]  = 0
             TRK_RX[i]    = 0
             TRK_PROP[i]  = 0
+            TRK_FNC[i]   = 0
         end
         TRK_PI = e
         if e >= MAX_SEGS then TRK_PH = 2 end
