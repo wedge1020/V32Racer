@@ -84,7 +84,7 @@ GM_PAUSED   = 0
 GM_MENU     = 0           -- highlighted pause-menu row
 GM_SETFROM  = 0           -- 1 = the pause panel was opened from the title (SETTINGS)
 GM_TMENU    = 0           -- highlighted title-menu row
-GM_BLURI    = 3           -- boost roadside blur level 0 OFF / 1 LOW / 2 MEDIUM / 3 STRONG (settings; saved)
+GM_BLURI    = 2           -- boost roadside blur level 0 OFF / 1 LOW / 2 MEDIUM / 3 STRONG (settings; saved)
 BL_MODE     = {}          -- level -> effect: 0 none, 1 trail, 3 trail + ghost, 4 strong
 BL_MODE[0] = 0; BL_MODE[1] = 1; BL_MODE[2] = 3; BL_MODE[3] = 4
 GM_DEBUG    = 0           -- the CPU / GPU readout (toggled with Y)
