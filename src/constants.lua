@@ -127,4 +127,5 @@ local MC_ROT_SIGN   = 3
 local MC_QUALITY    = 4
 local MC_DIFF       = 5
 local MC_LANG       = 6       -- language + 1 (0 = never saved -> English); appended, old saves stay valid
+local MC_BLUR       = 7       -- boost blur level + 1 (0 = never saved -> STRONG)
 local MC_BEST_BASE  = 10       -- 10 + difficulty*8 + course: best race time, in 1/60 s frames

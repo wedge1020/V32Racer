@@ -84,7 +84,9 @@ GM_PAUSED   = 0
 GM_MENU     = 0           -- highlighted pause-menu row
 GM_SETFROM  = 0           -- 1 = the pause panel was opened from the title (SETTINGS)
 GM_TMENU    = 0           -- highlighted title-menu row
-GM_BLUR     = 4           -- boost roadside blur experiment (0 off, 1 trail, 2 ghost props, 3 both, 4 strong); button 7 cycles
+GM_BLURI    = 3           -- boost roadside blur level 0 OFF / 1 LOW / 2 MEDIUM / 3 STRONG (settings; saved)
+BL_MODE     = {}          -- level -> effect: 0 none, 1 trail, 3 trail + ghost, 4 strong
+BL_MODE[0] = 0; BL_MODE[1] = 1; BL_MODE[2] = 3; BL_MODE[3] = 4
 GM_DEBUG    = 0           -- the CPU / GPU readout (toggled with Y)
 GM_SLOW     = 0           -- frames in this window that took 2+ frames
 GM_HOT      = 0           -- frames in this window that left the GPU under 1.5 screens of budget
@@ -106,6 +108,7 @@ function Game.save_settings()
     memcard.save(RD_QUALITY, MC_QUALITY)
     memcard.save(DIFFICULTY + 1, MC_DIFF)      -- stored +1 so an empty slot (0) means 'unset'
     memcard.save(LANG + 1, MC_LANG)            -- same: 0 = never saved = English
+    memcard.save(GM_BLURI + 1, MC_BLUR)        -- same: 0 = never saved = STRONG
     memcard.save(MC_FLAG_VALUE, MC_FLAG)
     memcard.title("V32Racer")
 end
@@ -134,6 +137,8 @@ function Game.load_settings()
     if d ~= nil and d >= 1 and d <= 4 then Rivals.set_difficulty(d - 1) end
     local lg = memcard.load(MC_LANG)
     if lg ~= nil and lg >= 1 and lg <= LANG_COUNT then LANG = lg - 1 end
+    local bq = memcard.load(MC_BLUR)
+    if bq ~= nil and bq >= 1 and bq <= 4 then GM_BLURI = bq - 1 end
     AU_MUSIC_VOL = memcard.load(MC_MUSIC_VOL)
     AU_SFX_VOL = memcard.load(MC_SFX_VOL)
     local rs = memcard.load(MC_ROT_SIGN)
@@ -376,14 +381,6 @@ function Game.update_race(dt)
         GM_GOV = 0
     end
     if btnp(8) then GM_DEBUG = 1 - GM_DEBUG end
-    if btnp(7) then
-        GM_BLUR = (GM_BLUR + 1) % 5
-        if GM_BLUR == 0 then Hud.toast("BLUR OFF", 90)
-        elseif GM_BLUR == 1 then Hud.toast("BLUR 1: TRAIL", 90)
-        elseif GM_BLUR == 2 then Hud.toast("BLUR 2: GHOST", 90)
-        elseif GM_BLUR == 3 then Hud.toast("BLUR 3: BOTH", 90)
-        else Hud.toast("BLUR 4: STRONG", 90) end
-    end
 end
 
 function Game.finish_race()
@@ -486,8 +483,8 @@ function Game.unpause()
 end
 
 function Game.update_pause()
-    local last = 6                  -- rows 0..6; from the title there is no QUIT row
-    if GM_SETFROM == 1 then last = 5 end
+    local last = 7                  -- rows 0..7; from the title there is no QUIT row
+    if GM_SETFROM == 1 then last = 6 end
     if btnp(2) then GM_MENU = GM_MENU - 1; Audio.blip() end
     if btnp(3) then GM_MENU = GM_MENU + 1; Audio.blip() end
     if GM_MENU < 0 then GM_MENU = last end
@@ -509,7 +506,12 @@ function Game.update_pause()
     elseif GM_MENU == 4 and (adj ~= 0 or btnp(5)) then
         ROT_SIGN = -ROT_SIGN
         Audio.blip()
-    elseif GM_MENU == 5 and btnp(5) then
+    elseif GM_MENU == 5 and adj ~= 0 then
+        GM_BLURI = GM_BLURI + adj
+        if GM_BLURI < 0 then GM_BLURI = 0 end
+        if GM_BLURI > 3 then GM_BLURI = 3 end
+        Audio.blip()
+    elseif GM_MENU == 6 and btnp(5) then
         if GM_RSTCONF == 0 then
             GM_RSTCONF = 1
             Audio.blip()
@@ -518,13 +520,13 @@ function Game.update_pause()
             GM_RSTCONF = 2
             Audio.confirm()
         end
-    elseif GM_MENU == 6 and btnp(5) then
+    elseif GM_MENU == 7 and btnp(5) then
         Game.unpause()
         Audio.engine_stop()
         Game.enter_select()
         Audio.play_music(0)
     end
-    if GM_MENU ~= 5 then GM_RSTCONF = 0 end
+    if GM_MENU ~= 6 then GM_RSTCONF = 0 end
     if btnp(4) and GM_MENU ~= 0 then Game.leave_pause() end
     if GM_SETFROM == 1 and btnp(6) and GM_PAUSED == 1 then Game.leave_pause() end      -- B backs out of SETTINGS
 end
@@ -563,12 +565,13 @@ function Game.draw_world()
     -- boost blur experiment: translucent clear (the ground keeps the last frame: the props smear)
     -- and / or translucent props, both eased in with the speed-line envelope
     local be = SL_BE
+    local bm = BL_MODE[GM_BLURI]
     if GM_STATE ~= GS_RACE or PL_BOOST <= 0 and be <= 0 then be = 0 end
     RD_CA = 255
     RD_PAL = 255
-    if GM_BLUR == 1 or GM_BLUR == 3 then RD_CA = 255 - 150 * be end
-    if GM_BLUR == 2 or GM_BLUR == 3 then RD_PAL = 255 - 110 * be end
-    if GM_BLUR == 4 then RD_CA = 255 - 205 * be; RD_PAL = 255 - 150 * be end
+    if bm == 1 or bm == 3 then RD_CA = 255 - 150 * be end
+    if bm == 2 or bm == 3 then RD_PAL = 255 - 110 * be end
+    if bm == 4 then RD_CA = 255 - 205 * be; RD_PAL = 255 - 150 * be end
     Road.render(pos, PL_X, cr)
     local boosting = 0
     if PL_BOOST > 0 then boosting = 1 end
@@ -744,45 +747,57 @@ function Game.draw_pause()
     else
         Hud.center(HALF_W, 50, T(S_PAUSED))
     end
-    local y = 100
+    local y = 88
+    local p = 26                    -- row pitch
     if GM_MENU == 0 then print(180, y, ">") end
     if GM_SETFROM == 1 then
         print(200, y, T(S_BACK))
     else
         print(200, y, T(S_RESUME))
     end
-    if GM_MENU == 1 then print(180, y + 30, ">") end
-    print(200, y + 30, T(S_MUSICVOL))
-    Game.draw_dots(430, y + 30, AU_MUSIC_VOL)
-    if GM_MENU == 2 then print(180, y + 60, ">") end
-    print(200, y + 60, T(S_SFXVOL))
-    Game.draw_dots(430, y + 60, AU_SFX_VOL)
-    if GM_MENU == 3 then print(180, y + 90, ">") end
-    print(200, y + 90, T(S_QUALITY))
+    if GM_MENU == 1 then print(180, y + p, ">") end
+    print(200, y + p, T(S_MUSICVOL))
+    Game.draw_dots(430, y + p, AU_MUSIC_VOL)
+    if GM_MENU == 2 then print(180, y + 2 * p, ">") end
+    print(200, y + 2 * p, T(S_SFXVOL))
+    Game.draw_dots(430, y + 2 * p, AU_SFX_VOL)
+    if GM_MENU == 3 then print(180, y + 3 * p, ">") end
+    print(200, y + 3 * p, T(S_QUALITY))
     if RD_QUALITY == 0 then
-        print(430, y + 90, T(S_Q_HIGH))
+        print(430, y + 3 * p, T(S_Q_HIGH))
     elseif RD_QUALITY == 1 then
-        print(430, y + 90, T(S_Q_MED))
+        print(430, y + 3 * p, T(S_Q_MED))
     else
-        print(430, y + 90, T(S_Q_LOW))
+        print(430, y + 3 * p, T(S_Q_LOW))
     end
-    if GM_MENU == 4 then print(180, y + 120, ">") end
-    print(200, y + 120, T(S_BANKDIR))
+    if GM_MENU == 4 then print(180, y + 4 * p, ">") end
+    print(200, y + 4 * p, T(S_BANKDIR))
     if ROT_SIGN == 1 then
-        print(430, y + 120, T(S_NORMAL))
+        print(430, y + 4 * p, T(S_NORMAL))
     else
-        print(430, y + 120, T(S_FLIPPED))
+        print(430, y + 4 * p, T(S_FLIPPED))
     end
-    if GM_MENU == 5 then print(180, y + 150, ">") end
-    print(200, y + 150, T(S_RESET))
+    if GM_MENU == 5 then print(180, y + 5 * p, ">") end
+    print(200, y + 5 * p, T(S_BLUR))
+    if GM_BLURI == 0 then
+        print(430, y + 5 * p, T(S_BL_OFF))
+    elseif GM_BLURI == 1 then
+        print(430, y + 5 * p, T(S_BL_LOW))
+    elseif GM_BLURI == 2 then
+        print(430, y + 5 * p, T(S_BL_MED))
+    else
+        print(430, y + 5 * p, T(S_BL_HIGH))
+    end
+    if GM_MENU == 6 then print(180, y + 6 * p, ">") end
+    print(200, y + 6 * p, T(S_RESET))
     if GM_RSTCONF == 1 then
-        print(430, y + 150, T(S_RESET_SURE))
+        print(430, y + 6 * p, T(S_RESET_SURE))
     elseif GM_RSTCONF == 2 then
-        print(430, y + 150, T(S_RESET_DONE))
+        print(430, y + 6 * p, T(S_RESET_DONE))
     end
     if GM_SETFROM == 0 then
-        if GM_MENU == 6 then print(180, y + 180, ">") end
-        print(200, y + 180, T(S_QUIT))
+        if GM_MENU == 7 then print(180, y + 7 * p, ">") end
+        print(200, y + 7 * p, T(S_QUIT))
     end
     Hud.center(HALF_W, SCREEN_H - 50, T(S_BANK_HELP))
 end

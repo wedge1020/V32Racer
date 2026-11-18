@@ -284,16 +284,22 @@ end
 
 function Hud.draw_debug(cpu, gpu_left)
     local used = (9 * SCREEN_W * SCREEN_H - gpu_left) / (SCREEN_W * SCREEN_H)
-    rectfill(0, 34, 160, 74, rgba(0, 0, 0, 150))
+    rectfill(0, 34, 140, 74, rgba(0, 0, 0, 150))
+    -- (each number sits right against its neighbours: no gaps)
     print(6, 38, "CPU")
-    Hud.num(46, 38, cpu / 2500)
-    print(86, 38, "%")
+    local c = math.floor(cpu / 2500)
+    if c > 999 then c = 999 end
+    local x = 46
+    if c >= 10 then x = x + 10 end
+    if c >= 100 then x = x + 10 end
+    Hud.num(46, 38, c)
+    print(x + 10, 38, "%")
     print(6, 54, "GPU")
     Hud.num(46, 54, math.floor(used))
-    print(66, 54, ".")
-    Hud.num(76, 54, math.floor(used * 10) % 10)
-    print(96, 54, "/9 Q")
-    Hud.num(136, 54, RD_QUALITY)
+    print(56, 54, ".")
+    Hud.num(66, 54, math.floor(used * 10) % 10)
+    print(76, 54, "/9 Q")
+    Hud.num(116, 54, RD_QUALITY)
 end
 
 

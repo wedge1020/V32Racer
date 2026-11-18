@@ -81,17 +81,25 @@ step(1, 3); expect("on SETTINGS", GM_TMENU == 3)
 step(1, 5); expect("A opens settings", GM_PAUSED == 1 and GM_SETFROM == 1)
 step(5)
 for i = 1, 6 do step(1, 3) end
-expect("menu has 6 rows (no QUIT)", GM_MENU >= 0 and GM_MENU <= 5)
+expect("menu has 7 rows (no QUIT)", GM_MENU >= 0 and GM_MENU <= 6)
 step(1, 3); step(1, 3); step(1, 3); step(1, 3); step(1, 3)
-expect("menu wraps within 0..5", GM_MENU <= 5)
+expect("menu wraps within 0..6", GM_MENU <= 6)
 -- RESET RECORDS (row 5): the first A asks, the second clears
 GM_BEST[0] = 1234; memcard.save(1234, (10 + DIFFICULTY * 8))
-while GM_MENU ~= 5 do step(1, 3) end
+while GM_MENU ~= 6 do step(1, 3) end
 step(1, 5); expect("reset asks first", GM_RSTCONF == 1 and GM_BEST[0] == 1234)
-step(1, 3); step(1, 2); expect("leaving the row cancels", GM_RSTCONF == 0 and GM_MENU == 5)
+step(1, 3); step(1, 2); expect("leaving the row cancels", GM_RSTCONF == 0 and GM_MENU == 6)
 step(1, 5); step(1, 5); expect("second A clears", GM_BEST[0] == 0 and GM_RSTCONF == 2 and memcard.load((10 + DIFFICULTY * 8)) == 0)
+-- BOOST BLUR (row 5): defaults to STRONG (3), left lowers it, right is clamped at 3
+expect("blur defaults to STRONG", GM_BLURI == 3)
+step(1, 2); expect("up to the blur row", GM_MENU == 5)
+step(1, 0); expect("left lowers blur", GM_BLURI == 2)
+step(1, 1); step(1, 1); expect("right clamps at STRONG", GM_BLURI == 3)
+step(1, 0); step(1, 0); step(1, 0); step(1, 0); expect("left clamps at OFF", GM_BLURI == 0)
+step(1, 1); step(1, 1); expect("MEDIUM now", GM_BLURI == 2)
 local q0 = RD_QUALITY
 step(1, 6); expect("B backs out of settings", GM_PAUSED == 0 and GM_SETFROM == 0 and GM_STATE == 0)
+Game.save_settings(); expect("blur saved on the card (+1)", memcard.load(7) == 3)
 step(1, 5); expect("settings again", GM_PAUSED == 1); step(1, 4); expect("START closes too", GM_PAUSED == 0)
 step(5)
 step(1, 2); step(1, 2); step(1, 2); expect("on PLAY", GM_TMENU == 0)

@@ -433,3 +433,8 @@ difficulties) and the draw-log preview only.
   forced to 0 outside GS_RACE / when not boosting, `SL_BE` is reset at the start of every race (it used to carry
   over into the next course), and with no blur the original opaque clear / `0xFFFFFFFF` prop multiply run
   unchanged.
+
+## v0.31
+
+- BOOST BLUR is now a setting (row 5 of the settings / pause panel, between BANK DIRECTION and RESET RECORDS): OFF / LOW (trail) / MEDIUM (trail + ghosted props) / STRONG, default STRONG, saved on the memory card (slot 7, level + 1; `MC_BLUR`).  Button 7 no longer cycles modes.  RESET RECORDS is now row 6 and QUIT row 7; the panel rows are 26 px apart to fit.  New strings S_BLUR / S_BL_*.
+- CPU / GPU readout (still off by default, Y toggles): the numbers now sit against their neighbours (`64%`, `4.8/9 Q1`) instead of in fixed columns.
