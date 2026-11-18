@@ -418,3 +418,18 @@ difficulties) and the draw-log preview only.
   logo and ending in points at both ends; the white line behind the letters is gone.  The LOGO sprite
   is now 640 px wide (was 560) so the lines reach the screen edges.  `tools/gen_sprites.py`:
   `LOGO_STREAKS` ("bold" default, "faint" = the old look, "off"); the sprites were regenerated.
+
+## v0.30 (experiment)
+
+- Boost roadside blur, modelled on witchem_up's translucent-clear streaks.  Button 7 cycles `GM_BLUR`
+  (toast shows the mode): 0 off, 1 TRAIL (the clear colour's alpha drops to 105 at full boost, so the ground
+  keeps the previous frame and the props smear outward), 2 GHOST (props drawn at alpha ~145), 3 both, 4 STRONG
+  (clear alpha 50, props alpha ~105).  Both follow the speed-line envelope `SL_BE`; `RD_CA` / `RD_PAL` in
+  `Game.draw_world` / `Road.render` / `Road.props`.  The sky and road are opaque so only the roadside trails.
+- tools/preview: mock.lua logs the clear alpha; raster.py takes a previous frame (`render(..., prev=)`) so a
+  sequence of frames can be chained to preview the trails (see how /tmp/w/bl.lua / bl.py were used).
+
+- v0.30b: STRONG is the default (`GM_BLUR = 4`; button 7 still cycles).  The effect is strictly boost-only: `be` is
+  forced to 0 outside GS_RACE / when not boosting, `SL_BE` is reset at the start of every race (it used to carry
+  over into the next course), and with no blur the original opaque clear / `0xFFFFFFFF` prop multiply run
+  unchanged.

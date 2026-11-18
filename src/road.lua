@@ -261,7 +261,11 @@ function Road.draw_background()
     local asin = sinR
     if asin < 0 then asin = -asin end
     ioports.gpu.multiply = 0xFFFFFFFF
-    ioports.gpu.clear(TH_GR1_R, TH_GR1_G, TH_GR1_B)
+    if RD_CA < 255 then
+        ioports.gpu.clear(TH_GR1_R, TH_GR1_G, TH_GR1_B, RD_CA)   -- (only while boosting: the roadside trails)
+    else
+        ioports.gpu.clear(TH_GR1_R, TH_GR1_G, TH_GR1_B)
+    end
     ioports.gpu.region = REGION_SOLID
     local hy = HORIZON_Y
 
@@ -1656,7 +1660,11 @@ function Road.props(idx, uN, vN, wN, aN, pk)
         bx = bx + ex
         by = by + ey
     end
-    ioports.gpu.multiply = 0xFFFFFFFF
+    if RD_PAL < 255 then
+        ioports.gpu.multiply = rgba(255, 255, 255, RD_PAL)
+    else
+        ioports.gpu.multiply = 0xFFFFFFFF
+    end
     if RD_RX == 0 then
         ioports.gpu.angle = -rs * roll
         if pl > 0 then
@@ -1863,6 +1871,9 @@ end
 --   roll  camera roll, radians, clockwise-positive
 -- Rival craft come from Rivals.prepare() (RV_* arrays, sorted far to near).
 -- ----------------------------------------------------------------------------
+RD_CA = 255          -- the clear colour's alpha (255 normally; lower = the last frame shows through)
+RD_PAL = 255         -- the roadside props' alpha
+
 function Road.render(pos, px, roll)
     local N      = TRK_N
     local DRAW   = RD_DRAW

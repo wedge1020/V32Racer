@@ -40,7 +40,7 @@ def parse(path):
             continue
         c = p[0]
         if c == "C":
-            ops.append(("C", tuple(int(v) for v in p[1:4])))
+            ops.append(("C", tuple(int(v) for v in p[1:5]) if len(p) > 4 else tuple(int(v) for v in p[1:4]) + (255,)))
         elif c == "R":
             ops.append(("R", tuple(int(float(v)) for v in p[1:6])))
         elif c == "D" and len(p) >= 15:
@@ -55,13 +55,15 @@ def is_road(tex, b):
     return tex == 2 or (tex == 0 and b[2] - b[0] + 1 == 448 and b[3] - b[1] + 1 == 8)
 
 
-def render(ops, tex, pos="trunc"):
-    frame = np.zeros((H, W, 3), np.float32)
+def render(ops, tex, pos="trunc", prev=None):
+    """prev: the previous frame's pixels, which a translucent clear (alpha < 255) blends over."""
+    frame = np.zeros((H, W, 3), np.float32) if prev is None else prev.copy()
     road = np.zeros((H, W), bool)
     for op in ops:
         k = op[0]
         if k == "C":
-            frame[:] = np.array(op[1], np.float32)
+            al = op[1][3] / 255.0
+            frame[:] = np.array(op[1][:3], np.float32) * al + frame * (1 - al)
             road[:] = False
         elif k == "R":
             x1, y1, x2, y2, c = op[1]

@@ -82,8 +82,8 @@ gpu.draw = function(mode)
       r[1], r[2], r[3], r[4], r[5], r[6], mode)
   end
 end
-gpu.clear = function(r,g,b) M.stats.cost = M.stats.cost + SCREEN/2
-  if M.log then M.log[#M.log+1] = string.format("C %d %d %d", math.floor(r or 0), math.floor(g or 0), math.floor(b or 0)) end end
+gpu.clear = function(r,g,b,a) M.stats.cost = M.stats.cost + SCREEN/2
+  if M.log then M.log[#M.log+1] = string.format("C %d %d %d %d", math.floor(r or 0), math.floor(g or 0), math.floor(b or 0), math.floor(a or 255)) end end
 gpu.blending = nop
 ioports = {gpu = proxy, spu = {}, inp = {}}
 function rectfill(x1,y1,x2,y2,c)

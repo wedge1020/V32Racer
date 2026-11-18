@@ -84,6 +84,7 @@ GM_PAUSED   = 0
 GM_MENU     = 0           -- highlighted pause-menu row
 GM_SETFROM  = 0           -- 1 = the pause panel was opened from the title (SETTINGS)
 GM_TMENU    = 0           -- highlighted title-menu row
+GM_BLUR     = 4           -- boost roadside blur experiment (0 off, 1 trail, 2 ghost props, 3 both, 4 strong); button 7 cycles
 GM_DEBUG    = 0           -- the CPU / GPU readout (toggled with Y)
 GM_SLOW     = 0           -- frames in this window that took 2+ frames
 GM_HOT      = 0           -- frames in this window that left the GPU under 1.5 screens of budget
@@ -219,6 +220,7 @@ function Game.start_race(course)
     Player.reset(Rivals.player_start_z(), Rivals.player_start_x())
     RD_SCROLL = 0
     GM_STATE = GS_COUNTDOWN
+    SL_BE = 0
     GM_TIMER = 0
     GM_PAUSED = 0
     GM_SLOW = 0
@@ -374,6 +376,14 @@ function Game.update_race(dt)
         GM_GOV = 0
     end
     if btnp(8) then GM_DEBUG = 1 - GM_DEBUG end
+    if btnp(7) then
+        GM_BLUR = (GM_BLUR + 1) % 5
+        if GM_BLUR == 0 then Hud.toast("BLUR OFF", 90)
+        elseif GM_BLUR == 1 then Hud.toast("BLUR 1: TRAIL", 90)
+        elseif GM_BLUR == 2 then Hud.toast("BLUR 2: GHOST", 90)
+        elseif GM_BLUR == 3 then Hud.toast("BLUR 3: BOTH", 90)
+        else Hud.toast("BLUR 4: STRONG", 90) end
+    end
 end
 
 function Game.finish_race()
@@ -550,6 +560,15 @@ function Game.draw_world()
     if cr > 0.36 then cr = 0.36 end
     if cr < -0.36 then cr = -0.36 end
     RD_RX = PL_RX
+    -- boost blur experiment: translucent clear (the ground keeps the last frame: the props smear)
+    -- and / or translucent props, both eased in with the speed-line envelope
+    local be = SL_BE
+    if GM_STATE ~= GS_RACE or PL_BOOST <= 0 and be <= 0 then be = 0 end
+    RD_CA = 255
+    RD_PAL = 255
+    if GM_BLUR == 1 or GM_BLUR == 3 then RD_CA = 255 - 150 * be end
+    if GM_BLUR == 2 or GM_BLUR == 3 then RD_PAL = 255 - 110 * be end
+    if GM_BLUR == 4 then RD_CA = 255 - 205 * be; RD_PAL = 255 - 150 * be end
     Road.render(pos, PL_X, cr)
     local boosting = 0
     if PL_BOOST > 0 then boosting = 1 end
